@@ -466,6 +466,27 @@
     .account-card button:hover { background:#e5a93c1a }
     #account-state { margin:12px 0 6px; padding:8px; border-radius:6px; background:#e5a93c1a }
     @media(max-width:390px) { header [onclick="forceAppRefresh()"] { display:none } }
+    #routine-dialog { position:fixed; inset:0; margin:auto; width:min(94vw,480px); max-height:88dvh; padding:22px; border-radius:18px; border:1px solid #363e4b; background:#141923; color:#f3f4f6; font-size:14px; overscroll-behavior:contain }
+    #routine-dialog::backdrop { background:#030610c9; backdrop-filter:blur(5px) }
+    #routine-dialog .routine-label, #routine-days summary span { color:#efb54b; font-size:11px; font-weight:800; letter-spacing:.08em }
+    #routine-heading { font-size:23px; font-weight:800; margin:6px 0 }
+    #routine-dialog p { line-height:1.65; color:#b8c0cc; margin-bottom:14px }
+    #routine-dialog button { width:100%; border-radius:9px; padding:11px; font-weight:700 }
+    #routine-dialog #routine-close { width:auto; float:right; padding:4px 8px }
+    #routine-dialog button:disabled { opacity:.6 }
+    .routine-preview, #routine-days details { background:#1d2430; padding:14px; margin:10px 0; border:1px solid #ffffff16; border-radius:12px }
+    .routine-preview { border-color:#e5a93c70 }
+    .routine-preview p { margin-top:8px }
+    #routine-days summary { font-weight:bold; cursor:pointer }
+    #routine-days summary span { float:right }
+    #routine-days fieldset { border-top:1px solid #ffffff26; padding-top:8px; margin:10px 0; min-width:0 }
+    #routine-days label { display:block; margin-top:10px; font-size:12px; color:#d4dae4; min-width:0 }
+    #routine-days input, #routine-days select { display:block; width:100%; padding:8px 6px; border-radius:7px; background:#0c0e12; border:1px solid #424959; color:#fff; font-size:16px; margin-top:4px }
+    .routine-numbers { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px }
+    .routine-actions { display:flex; align-items:end; gap:10px }
+    .routine-actions label { flex:1 }
+    #routine-days fieldset button { width:auto; color:#ffa8a8; font-size:12px; padding:9px 2px }
+    #routine-error:not(:empty) { position:sticky; bottom:0; margin-top:12px; padding:10px; background:#332917; color:#ffce6a; border-radius:8px }
   </style>
 </head>
 
@@ -615,6 +636,7 @@
             <strong id="account-name" class="text-white"></strong>
             <div id="account-email" class="text-gray-400 text-xs"></div>
             <div id="account-state" class="text-amber-400" role="status">Checking backup…</div>
+            <button id="account-routine">My workout routine</button>
             <button id="account-sync">Sync now</button>
             <button id="account-progress">Workout history &amp; backups</button>
             <button id="account-export">Download workouts (.json)</button>
@@ -640,7 +662,7 @@
         <div class="hero-banner p-6 sm:p-7 relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
           <div class="relative z-10 max-w-xl">
             <h1 id="hero-greeting" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Good Evening,</h1>
-            <h2 class="text-xl sm:text-2xl font-bold text-gray-200 mt-0.5">12-Week Transformation: 94.5 &rarr; 85 kg</h2>
+            <h2 id="hero-plan" class="text-xl sm:text-2xl font-bold text-gray-200 mt-0.5">12-Week Transformation: 94.5 &rarr; 85 kg</h2>
             <p class="text-xs text-amber-300/90 italic mt-2 font-medium">"Discipline compounds. Results follow."</p>
           </div>
 
@@ -901,8 +923,8 @@
         
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-xl font-black text-white tracking-tight">12-Week Repeatable Workout Plan</h2>
-            <p class="text-xs text-gray-400">Strict non-rotating weekly schedule with progressive overload & RIR 2</p>
+            <h2 id="program-heading" class="text-xl font-black text-white tracking-tight">12-Week Repeatable Workout Plan</h2>
+            <p id="program-description" class="text-xs text-gray-400">Strict non-rotating weekly schedule with progressive overload & RIR 2</p>
           </div>
 
           <!-- Day Switcher Tabs (Square Buttons) -->
@@ -924,7 +946,7 @@
             </div>
 
             <!-- Start Logging this routine button -->
-            <button onclick="startSelectedDayWorkout()" class="px-4 py-2 rounded btn-gold text-xs font-bold flex items-center gap-1.5 flex-shrink-0">
+            <button id="program-start" onclick="startSelectedDayWorkout()" class="px-4 py-2 rounded btn-gold text-xs font-bold flex items-center gap-1.5 flex-shrink-0">
               <span>Start Workout & Track Sets</span>
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
             </button>
@@ -978,7 +1000,7 @@
               <button onclick="resetActiveWorkoutSession()" title="Reset session and start fresh" class="px-3 py-2.5 rounded btn-dark text-xs font-semibold text-gray-400 hover:text-white">
                 Reset
               </button>
-              <button onclick="saveActiveWorkoutSession()" class="px-5 py-2.5 rounded btn-gold text-xs font-extrabold shadow flex items-center gap-1.5">
+              <button id="session-save" onclick="saveActiveWorkoutSession()" class="px-5 py-2.5 rounded btn-gold text-xs font-extrabold shadow flex items-center gap-1.5">
                 <span>Save & Complete Session</span>
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
               </button>
@@ -1066,7 +1088,7 @@
             <p class="text-[11px] text-gray-400">Saves each exercise's relevant log and marks this session complete.</p>
           </div>
 
-          <button onclick="saveActiveWorkoutSession()" class="w-full sm:w-auto px-6 py-3 rounded btn-gold text-xs font-extrabold shadow-lg">
+          <button id="session-save" onclick="saveActiveWorkoutSession()" class="w-full sm:w-auto px-6 py-3 rounded btn-gold text-xs font-extrabold shadow-lg">
             Save & Complete Session
           </button>
         </div>
@@ -1377,7 +1399,47 @@
   <div id="toast-container" class="fixed top-16 right-4 z-50 space-y-2 pointer-events-none"></div>
 
   <!-- APPLICATION LOGIC ENGINE (Cache-busted) -->
-  <script src="./app.js?v=3.13.0"></script>
-  <script src="./cloud.js?v=3.13.0"></script>
+  <dialog id="routine-dialog" aria-labelledby="routine-heading">
+    <button id="routine-close" aria-label="Close routine chooser">✕</button>
+    <div class="routine-label">MYFIT &nbsp; / &nbsp; TRAINING PLAN</div>
+    <h2 id="routine-heading">Choose your routine</h2>
+    <div id="routine-options">
+      <p>Start with the current plan or create a schedule of your own. You can change it later in your account menu.</p>
+      <div class="routine-preview">
+        <strong>5 training days · 2 rest days</strong>
+        <p>Mon · Upper body<br>Tue · Lower body<br>Thu · Push<br>Fri · Legs<br>Sat · Pull</p>
+        <button id="routine-default" class="btn-gold">Use the current routine</button>
+      </div>
+      <button id="routine-custom" class="btn-dark">Build my own</button>
+    </div>
+    <form id="routine-form" hidden>
+      <p>Open a day to add exercises. Leave days empty for rest. Choose an exercise from the list or type your own.</p>
+      <div id="routine-days"></div>
+      <div class="routine-actions">
+        <button id="routine-back" type="button" class="btn-dark">Back</button>
+        <button class="btn-gold">Save routine</button>
+      </div>
+    </form>
+    <div id="routine-error" role="status"></div>
+  </dialog>
+  <datalist id="exercise-library"></datalist>
+  <template id="exercise-template">
+    <fieldset>
+      <label>Exercise<input required maxlength="60" list="exercise-library" placeholder="e.g. Flat bench press"></label>
+      <div class="routine-numbers">
+        <label>Sets<input type="number" min="1" max="20" required></label>
+        <label>Min reps<input type="number" min="1" max="200" required></label>
+        <label>Max reps<input type="number" min="1" max="200" required></label>
+        <label>Rest (s)<input type="number" min="0" max="900" required></label>
+      </div>
+      <div class="routine-actions">
+        <label>Equipment<select></select></label>
+        <button type="button">Remove</button>
+      </div>
+    </fieldset>
+  </template>
+  <script src="./app.js?v=3.14.0"></script>
+  <script src="./routine.js?v=3.14.0"></script>
+  <script src="./cloud.js?v=3.14.0"></script>
 </body>
 </html>

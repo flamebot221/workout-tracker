@@ -1133,6 +1133,7 @@ function renderDashboardView() {
     }
   }
 
+  if (startBtn) startBtn.hidden = !activeLog && !todayDay.exercises.length;
   if (title) title.innerText = `${todayDay.name}: ${todayDay.title}`;
   if (subtitle) subtitle.innerText = todayDay.subtitle;
   const dashTime = document.getElementById('dash-workout-time');
@@ -1425,7 +1426,8 @@ function renderWorkoutsView() {
   if (warmup) warmup.innerText = day.warmup;
   if (cardio) cardio.innerText = day.cardio;
   const runSession = day.exercises[0]?.trackType === 'run';
-  if (warmupTitle) warmupTitle.innerText = runSession ? '5-Min Walk Warm-Up' : '5–8 Min Bike Warm-Up';
+  document.getElementById('program-start').hidden = !day.exercises.length;
+  if (warmupTitle) warmupTitle.innerText = day.time === 'Custom routine' ? 'Warm-up' : runSession ? '5-Min Walk Warm-Up' : '5–8 Min Bike Warm-Up';
   if (cardioTitle) cardioTitle.innerText = runSession ? 'Run / Walk Prescription' : 'Session Guidance';
 
   if (exList) {
@@ -1460,9 +1462,9 @@ function renderWorkoutsView() {
             </div>
           </div>
 
-          <div class="text-[11px] text-gray-400 pt-2 border-t border-white/[0.04] leading-relaxed">
+          ${ex.cues ? `<div class="text-[11px] text-gray-400 pt-2 border-t border-white/[0.04] leading-relaxed">
             <strong class="text-gray-300">Cue:</strong> ${ex.cues}
-          </div>
+          </div>` : ''}
         `;
         exList.appendChild(row);
       });
@@ -1478,7 +1480,7 @@ function autoSaveWorkoutSession(edited = false) {
   if (!container) return;
 
   const day = WORKOUT_DAYS.find(d => d.id === AppState.currentDayId) || WORKOUT_DAYS[1];
-  if (!day) return;
+  if (!day?.exercises.length) return;
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const exerciseData = [];
@@ -1524,7 +1526,7 @@ function autoSaveWorkoutSession(edited = false) {
   const logs = loadStorage(STORAGE_KEYS.LOGS, []);
   const existingIdx = logs.findIndex(l => l.date === todayStr && l.dayId === day.id);
   // Navigation and page-hide saves must not reopen a finished workout.
-  if (!edited && logs[existingIdx]?.inProgress === false) return;
+  if (!edited && (!hasAnyInputOrCheck || logs[existingIdx]?.inProgress === false)) return;
 
   const entry = {
     date: todayStr,
@@ -1591,6 +1593,7 @@ function renderTrackerView() {
   if (subtitle) subtitle.innerText = `${day.time} • ${day.subtitle}`;
   const runSession = day.exercises[0]?.trackType === 'run';
   const restSession = day.exercises.length === 0;
+  document.getElementById('session-save').hidden = restSession;
   const warmupCard = document.getElementById('warmup-timer-card');
   const cardioCard = document.getElementById('cardio-timer-card');
   const warmupText = document.getElementById('tracker-warmup-text');
@@ -1753,7 +1756,7 @@ function saveActiveWorkoutSession() {
   if (!container) return;
 
   const day = WORKOUT_DAYS.find(d => d.id === AppState.currentDayId) || WORKOUT_DAYS[1];
-  if (!day) return;
+  if (!day?.exercises.length) return;
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const exerciseData = [];
@@ -2135,7 +2138,7 @@ async function renderExerciseProgressHistory() {
   sessions.sort((a, b) => a.date.localeCompare(b.date));
 
   // Build a map: exerciseName → array of { date, sets[] }
-  const exerciseMap = {};
+  const exerciseMap = Object.create(null);
   sessions.forEach(s => {
     (s.exercises || []).forEach(e => {
       if (!exerciseMap[e.name]) exerciseMap[e.name] = [];

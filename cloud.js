@@ -102,6 +102,7 @@ async function accountStoragePrefix(user) {
 window.workoutCloud = (() => {
   const el = id => document.getElementById(id);
   let db, busy = false, queued = false, activeId = null, authRevision = 0;
+  let firstRoutinePrompt = null;
   function status(label, message) {
     el('cloud-state').textContent = label;
     el('account-state').textContent = label === 'Backed up' ? 'Synced · ' + new Date().toLocaleTimeString() : label;
@@ -147,6 +148,11 @@ window.workoutCloud = (() => {
         if (error) throw error;
       });
       counts(result.records);
+      if (firstRoutinePrompt) {
+        const prompt = firstRoutinePrompt;
+        firstRoutinePrompt = null;
+        if (!result.records.length && !document.body.classList.contains('locked')) prompt();
+      }
       el('cloud-count').textContent = result.records.length;
       status('Backed up', accountLabel(user) + ' · Finished workouts synced ' + new Date().toLocaleString());
       if (result.changed && AppState.activeNav === 'progress') renderProgressView();
@@ -219,6 +225,11 @@ window.workoutCloud = (() => {
     el('cloud-login').hidden = true;
     el('cloud-sync').hidden = false;
     el('cloud-password').value = '';
+    const openRoutine = setupRoutine(user, async plan => {
+      const { data, error } = await db.auth.updateUser({ data: { [routineKey]: plan } });
+      if (error || data.user?.id !== activeId) throw Error('Could not save your routine. Check your account and connection, then retry.');
+    });
+    if (shouldOfferRoutine(user, loadStorage(STORAGE_KEYS.LAST_TAB, null))) firstRoutinePrompt = openRoutine;
     startTracker();
     document.body.classList.remove('locked');
     sync();
@@ -290,7 +301,10 @@ window.workoutCloud = (() => {
       db.auth.onAuthStateChange((event, session) => {
         const revision = ++authRevision;
         const user = session?.user;
-        if (activeId && activeId !== user?.id) document.body.classList.add('locked');
+        if (activeId && activeId !== user?.id) {
+          el('routine-dialog').close();
+          document.body.classList.add('locked');
+        }
         setTimeout(() => handleSession(user, revision).catch(loginError), 0);
       });
     } catch { loginError(); }
