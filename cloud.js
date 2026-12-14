@@ -39,7 +39,7 @@ function restoreWorkoutLogs(records) {
   }
   if (changed) {
     logs.sort((a,b) => b.date.localeCompare(a.date));
-    localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs));
+    localStorage.setItem(storageKey(STORAGE_KEYS.LOGS), JSON.stringify(logs));
   }
   return changed;
 }
@@ -69,137 +69,42 @@ async function syncWorkouts(local, remote, upload) {
   return { records, changed };
 }
 
-function mobileNumber(value) {
-  const compact = value.replace(/[\s().-]/g, '');
-  const phone = /^\d{10}$/.test(compact) ? '+91' + compact : compact;
-  return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : null;
-}
-
 function accountLabel(user) {
   return user.email || (user.phone ? 'Mobile ending in ' + user.phone.slice(-4) : 'your account');
 }
 
-function setupPhone(auth, ownerKey) {
-  const get = name => document.getElementById('phone-' + name);
-  const number = get('number'), code = get('code'), submit = get('submit');
-  const resend = get('resend'), edit = get('edit'), message = get('message');
-  let account = null, pending = null, timer, busy = false, generation = 0;
-  function reset() {
-    generation++;
-    clearInterval(timer);
-    pending = null;
-    busy = false;
-    code.value = message.textContent = '';
-    number.readOnly = code.required = submit.disabled = edit.disabled = false;
-    get('challenge').hidden = edit.hidden = resend.hidden = true;
-    submit.textContent = 'Send code';
+function googleLoginOptions(redirectTo) {
+  return {provider:'google', options:{redirectTo, queryParams:{prompt:'select_account'}}};
+}
+
+// Keep the original stores in place for their owner. All other users get
+// independent IndexedDB and localStorage namespaces, even on the same phone.
+async function accountStoragePrefix(user) {
+  const ownerKey = 'pumpd_cloud_owner_v1';
+  const prefix = 'myfit:' + user.id + ':';
+  const owner = localStorage.getItem(ownerKey);
+  if (owner) return owner === user.id ? '' : prefix;
+  if (localStorage.getItem(prefix + 'separate')) return prefix;
+  let legacy = [...Object.values(STORAGE_KEYS), SESSION_FALLBACK_KEY]
+    .some(key => ![STORAGE_KEYS.LAST_TAB, STORAGE_KEYS.REST_TARGET].includes(key) && localStorage.getItem(key) != null);
+  if (!legacy && window.indexedDB?.databases) {
+    try { legacy = (await indexedDB.databases()).some(d => d.name === DB_NAME); } catch {}
   }
-  function cooldown() {
-    clearInterval(timer);
-    const until = Date.now() + 60000;
-    function tick() {
-      const seconds = Math.ceil((until - Date.now()) / 1000);
-      resend.disabled = seconds > 0;
-      resend.textContent = seconds > 0 ? 'Resend in ' + seconds + 's' : 'Resend code';
-      if (seconds <= 0) clearInterval(timer);
-    }
-    timer = setInterval(tick, 1000);
-    tick();
+  if (legacy && confirm('This browser has older tracker data. Only choose OK if it belongs to you. Link it to ' +
+      accountLabel(user) + ' and sync finished workouts? Cancel opens a separate profile and leaves the older data untouched.')) {
+    if (!localStorage.getItem(ownerKey)) localStorage.setItem(ownerKey, user.id);
+    if (localStorage.getItem(ownerKey) === user.id) return '';
   }
-  async function run(verify) {
-    if (busy || submit.disabled) return;
-    const phone = pending || mobileNumber(number.value);
-    if (!phone) {
-      message.textContent = 'Enter 10 Indian digits or include the country code, for example +91 98765 43210.';
-      return;
-    }
-    const current = generation;
-    busy = submit.disabled = edit.disabled = number.readOnly = true;
-    message.textContent = verify ? 'Checking code…' : 'Requesting code…';
-    try {
-      let result;
-      if (verify) {
-        result = await auth.verifyOtp({phone, token: code.value.trim(), type: account ? 'phone_change' : 'sms'});
-      } else if (account) {
-        result = await auth.updateUser({phone});
-      } else {
-        result = await auth.signInWithOtp({phone, options: {channel: 'sms', shouldCreateUser: !localStorage.getItem(ownerKey)}});
-      }
-      if (current !== generation) return;
-      if (result.error) {
-        message.textContent = /disabled|not enabled|unsupported.*provider/i.test(result.error.message)
-          ? 'Mobile sign-in is unavailable. Use email until SMS is enabled in Supabase.'
-          : result.error.message;
-        return;
-      }
-      if (verify) {
-        reset();
-        message.textContent = 'Code verified.';
-        return;
-      }
-      pending = number.value = phone;
-      code.value = '';
-      code.required = true;
-      get('challenge').hidden = resend.hidden = edit.hidden = false;
-      submit.textContent = account ? 'Verify and link' : 'Verify and sign in';
-      message.textContent = 'Enter the code sent to the number ending in ' + phone.slice(-4) + '.';
-      cooldown();
-      code.focus();
-    } catch {
-      if (current === generation) message.textContent = 'Connection failed. Please retry.';
-    } finally {
-      if (current === generation) {
-        busy = submit.disabled = edit.disabled = false;
-        number.readOnly = !!pending;
-      }
-    }
-  }
-  get('panel').ontoggle = async () => {
-    if (!get('panel').open || pending || busy) return;
-    const current = generation;
-    submit.disabled = true;
-    message.textContent = 'Checking SMS availability…';
-    try {
-      const response = await fetch(supabaseConfig.url + '/auth/v1/settings', {
-        headers: {apikey: supabaseConfig.publishableKey}, cache: 'no-store'
-      });
-      if (!response.ok) throw Error('Settings unavailable');
-      const settings = await response.json();
-      if (current !== generation) return;
-      const enabled = settings.external?.phone === true && !settings.phone_autoconfirm;
-      submit.disabled = !enabled;
-      message.textContent = enabled ? '' : 'SMS verification is not enabled yet. Use email for now.';
-    } catch {
-      if (current !== generation) return;
-      message.textContent = 'Could not check SMS availability. Reopen this panel to retry.';
-    }
-  };
-  get('form').onsubmit = event => { event.preventDefault(); run(!!pending); };
-  resend.onclick = () => run(false);
-  edit.onclick = () => { reset(); number.focus(); };
-  return user => {
-    if (user?.id !== account?.id || user?.phone !== account?.phone) {
-      reset();
-      number.value = '';
-      get('panel').open = false;
-    }
-    account = user;
-    const owner = localStorage.getItem(ownerKey);
-    get('panel').hidden = !!user && (!!user.phone || (!!owner && owner !== user.id));
-    get('title').textContent = user ? 'Link a mobile number' : 'Sign in by mobile';
-    get('help').textContent = user
-      ? 'Add mobile sign-in to this account and keep your workout history.'
-      : 'Already use email? Sign in below first and link your mobile to keep the same history. ' +
-        (owner ? 'Use the number linked to this browser’s account.' : 'A new number creates a tracker account.');
-  };
+  localStorage.setItem(prefix + 'separate', '1');
+  return prefix;
 }
 
 window.workoutCloud = (() => {
   const el = id => document.getElementById(id);
-  const ownerKey = 'pumpd_cloud_owner_v1';
-  let db, busy = false, queued = false, connecting = false;
+  let db, busy = false, queued = false, activeId = null, authRevision = 0;
   function status(label, message) {
     el('cloud-state').textContent = label;
+    el('account-state').textContent = label === 'Backed up' ? 'Synced · ' + new Date().toLocaleTimeString() : label;
     el('cloud-message').textContent = message;
   }
   function counts(records) {
@@ -208,25 +113,17 @@ window.workoutCloud = (() => {
       n + s.exercises.reduce((sum, e) => sum + e.sets.filter(set => set.completed).length, 0), 0);
   }
   async function sync() {
+    if (!activeId) return;
     if (busy) { queued = true; return; }
     busy = true;
-    el('cloud-sync').disabled = el('cloud-out').disabled = true;
+    el('cloud-sync').disabled = el('account-sync').disabled = true;
     try {
       const local = await migrateLogsToDB();
       counts(local);
-      if (!supabaseConfig) {
-        status('On device', 'Cloud backup needs Supabase setup. Download a copy before clearing browser data.');
-        return;
-      }
-      if (!db) { await connect(); return; }
       const {data: {session}, error} = await db.auth.getSession();
       if (error) throw error;
       const user = session?.user;
-      if (!user) return;
-      if (localStorage.getItem(ownerKey) !== user.id) {
-        status('Account mismatch', 'This browser is linked to another account. Use the original account or a separate browser profile.');
-        return;
-      }
+      if (!user || user.id !== activeId) return;
       if (!navigator.onLine) {
         status('Offline', 'Workouts stay on this device. Sync will retry when you reconnect.');
         return;
@@ -262,60 +159,148 @@ window.workoutCloud = (() => {
       console.warn('Workout sync failed', error.code || error.name);
     } finally {
       busy = false;
-      el('cloud-sync').disabled = el('cloud-out').disabled = false;
+      el('cloud-sync').disabled = el('account-sync').disabled = false;
       if (queued) { queued = false; sync(); }
     }
   }
 
+  const note = message => { el('login-note').textContent = message; };
+  const home = () => new URL('./', location.href).href;
+  function showProfile(user) {
+    const metadata = user.user_metadata || {};
+    const name = String(metadata.full_name || metadata.name || accountLabel(user).split('@')[0]);
+    el('account-name').textContent = name;
+    el('account-email').textContent = user.email || '';
+    el('account-initials').textContent = name.trim().split(/\s+/).slice(0,2).map(s => s[0]).join('').toUpperCase();
+    const picture = el('account-photo');
+    const initials = el('account-initials');
+    picture.hidden = true;
+    initials.hidden = false;
+    const url = metadata.avatar_url || metadata.picture;
+    if (/^https:\/\/[\w-]+\.googleusercontent\.com\//i.test(url)) {
+      picture.onload = () => { picture.hidden = false; initials.hidden = true; };
+      picture.src = url;
+    }
+  }
+
+  async function handleSession(user, revision) {
+    if (revision !== authRevision) return;
+    if (activeId && activeId !== user?.id) {
+      document.body.classList.add('locked');
+      location.replace(home());
+      return;
+    }
+    if (!user) {
+      el('cloud-login').hidden = false;
+      const switching = sessionStorage.getItem('myfit_switch');
+      sessionStorage.removeItem('myfit_switch');
+      note(switching ? 'Choose another Google account or sign in below.' : 'Use Google or sign in with your tracker email.');
+      try {
+        const response = await fetch(supabaseConfig.url + '/auth/v1/settings', {
+          headers: {apikey: supabaseConfig.publishableKey}, cache: 'no-store'
+        });
+        if (!response.ok) throw Error();
+        const settings = await response.json();
+        if (revision !== authRevision) return;
+        el('google-login').disabled = !settings.external?.google;
+        if (!settings.external?.google) note('Google sign-in is awaiting setup. Email sign-in is available below.');
+      } catch {
+        note('Unable to check Google sign-in. Check your connection or use email.');
+        el('login-retry').hidden = false;
+      }
+      return;
+    }
+    if (activeId) { showProfile(user); return; }
+    const prefix = await accountStoragePrefix(user);
+    if (revision !== authRevision) return;
+    storagePrefix = prefix;
+    activeId = user.id;
+    showProfile(user);
+    el('cloud-login').hidden = true;
+    el('cloud-sync').hidden = false;
+    el('cloud-password').value = '';
+    startTracker();
+    document.body.classList.remove('locked');
+    sync();
+  }
+
+  async function signOut(switching) {
+    if (AppState.activeNav === 'tracker') autoSaveWorkoutSession();
+    if (switching) sessionStorage.setItem('myfit_switch', '1');
+    const {error} = await db.auth.signOut({scope:'local'});
+    if (error) {
+      sessionStorage.removeItem('myfit_switch');
+      status('Sign-out failed', 'Check your connection and retry.');
+      showToast('Sign-out failed. Please retry.', 'warning');
+    }
+  }
+
+  function menuActions() {
+    const menu = el('account');
+    document.addEventListener('click', event => {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && menu.open) {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      }
+    });
+    el('account-sync').onclick = el('cloud-sync').onclick = sync;
+    el('account-progress').onclick = () => {
+      menu.open = false;
+      switchNavTab('progress');
+      el('backup-title').scrollIntoView({block:'center'});
+    };
+    el('account-export').onclick = () => { menu.open = false; exportSessionJSON(); };
+    el('account-switch').onclick = () => signOut(true);
+    el('cloud-out').onclick = () => signOut(false);
+  }
+
   async function connect() {
-    if (connecting) return;
-    connecting = true;
+    el('login-retry').onclick = () => location.replace(home());
     try {
-      const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/+esm');
-      db = createClient(supabaseConfig.url, supabaseConfig.publishableKey);
-      el('cloud-out').onclick = async () => {
-        const {error} = await db.auth.signOut({ scope: 'local' });
-        if (error) status('Sign-out failed', 'Check your connection and retry.');
+      const {createClient} = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/+esm');
+      db = createClient(supabaseConfig.url, supabaseConfig.publishableKey, {auth:{flowType:'pkce'}});
+      menuActions();
+      el('google-login').onclick = async () => {
+        el('google-login').disabled = true;
+        note('Opening Google…');
+        try {
+          const {error} = await db.auth.signInWithOAuth(googleLoginOptions(home()));
+          if (error) throw error;
+        } catch {
+          el('google-login').disabled = false;
+          note('Google sign-in failed. Try again or use email.');
+        }
       };
       el('cloud-login').onsubmit = async event => {
         event.preventDefault();
-        const input = { email: el('cloud-email').value.trim(), password: el('cloud-password').value };
+        const input = {email: el('cloud-email').value.trim(), password: el('cloud-password').value};
         const create = event.submitter === el('cloud-create');
-        const {data, error} = create ? await db.auth.signUp({ ...input, options: { emailRedirectTo: location.origin + location.pathname } }) : await db.auth.signInWithPassword(input);
-        el('cloud-password').value = '';
-        if (error) status('Sign-in failed', error.message);
-        else if (!data.session) status('Check email', 'Confirm your email, then sign in here.');
+        if (create && input.password.length < 8) return note('Choose a password of at least 8 characters.');
+        try {
+          const {data,error} = create ? await db.auth.signUp({...input, options:{emailRedirectTo:home()}})
+            : await db.auth.signInWithPassword(input);
+          if (error) note(error.message);
+          else if (!data.session) note('Confirm your email, then sign in here.');
+        } catch { note('Unable to reach Supabase. Please retry.'); }
+        finally { el('cloud-password').value = ''; }
       };
-      const showPhone = setupPhone(db.auth, ownerKey);
       db.auth.onAuthStateChange((event, session) => {
-        if (event === 'TOKEN_REFRESHED') return;
+        const revision = ++authRevision;
         const user = session?.user;
-        showPhone(user);
-        el('cloud-login').hidden = !!user;
-        el('cloud-sync').hidden = el('cloud-out').hidden = !user;
-        el('cloud-count').textContent = '—';
-        if (!user) {
-          status('On device', 'Sign in to merge past and future finished workouts. Local copies remain after sign-out. Use a private browser profile.');
-          return;
-        }
-        if (!localStorage.getItem(ownerKey)) {
-          if (!confirm('Link this browser to ' + accountLabel(user) + ' and sync all finished workouts? Local copies remain after sign-out.')) {
-            setTimeout(() => db.auth.signOut({scope: 'local'}), 0);
-            return;
-          }
-          localStorage.setItem(ownerKey, user.id);
-        }
-        setTimeout(sync, 0);
+        if (activeId && activeId !== user?.id) document.body.classList.add('locked');
+        setTimeout(() => handleSession(user, revision).catch(loginError), 0);
       });
-    } finally {
-      connecting = false;
-    }
+    } catch { loginError(); }
   }
-  document.addEventListener('DOMContentLoaded', () => {
-    el('cloud-sync').onclick = sync;
-    el('cloud-sync').hidden = !supabaseConfig;
-    sync();
-  });
+  function loginError() {
+    note('Unable to open your account. Check your connection and browser storage, then retry.');
+    el('login-retry').hidden = false;
+  }
+  document.addEventListener('DOMContentLoaded', connect);
+  window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
   window.addEventListener('online', sync);
   return { sync };
 })();

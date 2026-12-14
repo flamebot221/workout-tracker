@@ -54,59 +54,41 @@ test('unsafe imports are rejected and drafts survive restore', () => {
   assert.equal(a.restoreWorkoutLogs([record]),false);
 });
 
-test('mobile login and account linking use separate OTP flows', async () => {
+test('Google asks the user to select an account and returns to the tracker', () => {
   const a = device();
-  const fields = {};
-  a.document.getElementById = id => fields[id] ||= {value:'', focus() {}};
-  const get = name => fields['phone-' + name];
-  const calls = [];
-  const mock = method => async input => {
-    calls.push({method, ...input});
-    return {error: input.token === '000000' ? {message:'Invalid code'} : null};
-  };
-  a.setInterval = () => 1;
-  a.clearInterval = () => {};
-  let enabled = false;
-  a.fetch = async () => ({ok:true, json:async () => ({external:{phone:enabled}})});
-  const show = a.setupPhone({
-    signInWithOtp:mock('login'), verifyOtp:mock('verify'), updateUser:mock('link')
-  },'owner');
-  const submit = async () => {
-    get('form').onsubmit({preventDefault() {}});
-    await new Promise(resolve => setImmediate(resolve));
-  };
-  show(null);
-  get('panel').open = true;
-  await get('panel').ontoggle();
-  assert.equal(get('submit').disabled,true);
-  enabled = true;
-  await get('panel').ontoggle();
-  assert.equal(get('submit').disabled,false);
-  assert.equal(a.mobileNumber('123'),null);
-  assert.equal(a.mobileNumber('+1 (202) 555-0123'),'+12025550123');
-  get('number').value = '98765 43210';
-  await submit();
-  assert.equal(calls[0].phone,'+919876543210');
-  assert.equal(calls[0].options.shouldCreateUser,true);
-  assert.equal(get('resend').disabled,true);
-  get('code').value = '000000';
-  await submit();
-  assert.equal(get('message').textContent,'Invalid code');
-  get('code').value = '123456';
-  await submit();
-  assert.equal(calls[2].type,'sms');
-  a.localStorage.setItem('owner','abc');
-  show({id:'abc',email:'sample@example.com'});
-  get('number').value = '+12025550123';
-  await submit();
-  assert.equal(calls[3].method,'link');
-  get('code').value = '123456';
-  await submit();
-  assert.equal(calls[4].type,'phone_change');
-  show({id:'abc',phone:'12025550123'});
-  assert.equal(get('panel').hidden,true);
-  show(null);
-  get('number').value = '+12025550123';
-  await submit();
-  assert.equal(calls[5].options.shouldCreateUser,false);
+  const url = 'https://flamebot221.github.io/workout-tracker/';
+  const {provider, options} = a.googleLoginOptions(url);
+  assert.equal(provider, 'google');
+  assert.equal(options.redirectTo, url);
+  assert.equal(options.queryParams.prompt, 'select_account');
+});
+test('unlinked history requires consent, then only its owner sees it', async () => {
+  const a = device(), key = 'pumpd_workout_logs_v2';
+  const alice = {id:'alice'}, bob = {id:'bob'};
+  a.saveStorage(key,[log('2026-10-01')]);
+  a.confirm = () => false;
+  const separate = await a.accountStoragePrefix(bob);
+  assert.ok(separate);
+  assert.equal(a.localStorage.getItem('pumpd_cloud_owner_v1'), undefined);
+  a.confirm = () => true;
+  assert.equal(await a.accountStoragePrefix(alice),'');
+  assert.equal(await a.accountStoragePrefix(bob),separate);
+  await a.migrateLogsToDB();
+  vm.runInContext("storagePrefix = 'myfit:bob:'", a);
+  assert.equal(a.storageKey('myfit_db'),'myfit:bob:myfit_db');
+  assert.equal((await a.dbGetAllSessions()).length,0);
+  assert.equal(a.loadStorage(key,[]).length,0);
+  a.restoreWorkoutLogs([a.buildSessionRecord(log('2026-10-08'),{title:'Push'})]);
+  a.saveStorage('pumpd_load_steps_v1',{bench:2.5});
+  assert.equal(a.loadStorage(key,[])[0].date,'2026-10-08');
+  vm.runInContext("storagePrefix = ''",a);
+  assert.equal(a.loadStorage(key,[])[0].date,'2026-10-01');
+  assert.equal(a.loadStorage('pumpd_load_steps_v1',null),null);
+  assert.equal((await a.dbGetAllSessions()).length,1);
+});
+test('new accounts cannot inherit each other’s local namespace', async () => {
+  const a = device();
+  const first = await a.accountStoragePrefix({id:'first'});
+  const second = await a.accountStoragePrefix({id:'second'});
+  assert.ok(first && second && first !== second);
 });

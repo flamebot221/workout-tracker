@@ -1,11 +1,11 @@
 // Service Worker for myfit 12-Week Transformation PWA
-// Version 3.12.0 - Updated workout plan
-const CACHE_NAME = 'myfit-workout-v3.12.0';
+// Version 3.13.0 - Account profiles
+const CACHE_NAME = 'myfit-workout-v3.13.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './app.js?v=3.12.0',
-  './cloud.js?v=3.12.0',
+  './app.js?v=3.13.0',
+  './cloud.js?v=3.13.0',
   './manifest.json',
   './icon.svg',
   './hero_mountain_banner.jpg',
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = event.request.url;
   const host = new URL(url).hostname;
-  if (host.endsWith('.supabase.co')) return;
+  if (host.endsWith('.supabase.co') || host.endsWith('.googleusercontent.com') || new URL(url).searchParams.has('code')) return;
 
   // For app HTML and JS: Network First to prevent stale UI caching
   if (event.request.mode === 'navigate' || url.endsWith('.html') || url.includes('app.js') || url.includes('cloud.js') || url.endsWith('/')) {

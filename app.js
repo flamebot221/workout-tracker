@@ -152,9 +152,15 @@ function getTodayDayId() {
   return map[dayIndex] || 'mon';
 }
 
+// Select one namespace for the page lifetime. Switching users reloads the app.
+let storagePrefix = '';
+function storageKey(key) {
+  return storagePrefix + key;
+}
+
 function loadStorage(key, fallback) {
   try {
-    const item = localStorage.getItem(key);
+    const item = localStorage.getItem(storageKey(key));
     return item ? JSON.parse(item) : fallback;
   } catch (e) {
     return fallback;
@@ -163,7 +169,7 @@ function loadStorage(key, fallback) {
 
 function saveStorage(key, val) {
   try {
-    localStorage.setItem(key, JSON.stringify(val));
+    localStorage.setItem(storageKey(key), JSON.stringify(val));
   } catch (e) {}
 }
 
@@ -235,7 +241,7 @@ function openDB() {
     const timer = setTimeout(() => fail(new Error('IndexedDB timed out'), true), 2000);
     let req;
     try {
-      req = indexedDB.open(DB_NAME, DB_VERSION);
+      req = indexedDB.open(storageKey(DB_NAME), DB_VERSION);
     } catch (e) {
       clearTimeout(timer);
       fail(e);
@@ -1031,7 +1037,9 @@ function renderDashboardView() {
   const hr = new Date().getHours();
   const greetingEl = document.getElementById('hero-greeting');
   if (greetingEl) {
-    greetingEl.innerText = hr < 12 ? 'Good Morning,' : hr < 17 ? 'Good Afternoon,' : 'Good Evening,';
+    const greeting = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+    const firstName = document.getElementById('account-name')?.textContent.trim().split(/\s+/)[0];
+    greetingEl.textContent = firstName ? greeting + ', ' + firstName : greeting;
   }
 
   // Date Badges (Header & Tracker)
@@ -2578,7 +2586,7 @@ function initTheme() {
 // ----------------------------------------------------
 // 20. INITIALIZATION & ACCIDENTAL CLOSE RECOVERY
 // ----------------------------------------------------
-document.addEventListener('DOMContentLoaded', () => {
+function startTracker() {
   initTheme();
   AppState.isDeload = loadStorage(STORAGE_KEYS.DELOAD, false) === true;
   applyDeloadUI();
@@ -2600,7 +2608,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Restore active rest countdown if phone was locked or app was minimized
   restoreRestTimerIfActive();
+}
 
+document.addEventListener('DOMContentLoaded', () => {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').then((reg) => {
       reg.update().catch(() => {});
@@ -2623,7 +2633,7 @@ document.addEventListener('visibilitychange', () => {
   if (AppState.activeNav === 'tracker') {
     autoSaveWorkoutSession();
   }
-  if (document.visibilityState === 'visible') {
+  if (!document.body.classList.contains('locked') && document.visibilityState === 'visible') {
     restoreRestTimerIfActive();
   }
 });

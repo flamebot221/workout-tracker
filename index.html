@@ -443,10 +443,62 @@
       background-color: #E8F5E9 !important;
       color: #1B5E20 !important;
     }
+    [hidden], body.locked > :not(#login-screen), body:not(.locked) > #login-screen { display:none !important }
+    #login-screen { display:grid; place-items:center; min-height:100dvh; width:100%; padding:20px; background:#0c0e12; color:#f6f7fb }
+    .login-card { width:min(100%,410px); border:1px solid #303644; background:#161b24; border-radius:18px; overflow:hidden; box-shadow:0 16px 70px #0006 }
+    .login-banner { padding:22px 26px; height:130px; background:linear-gradient(90deg,#090d14b0,transparent),url('./hero_mountain_banner.jpg') center 48% / cover; color:#ffc257; font-size:24px; font-weight:900 }
+    .login-content { padding:24px; font-size:14px; line-height:1.5 }
+    #login-title { font-weight:800; font-size:24px; letter-spacing:-.03em }
+    .login-content p, #login-note { color:#bec6d3; margin:6px 0 18px }
+    #login-note { margin:14px 0; font-size:13px }
+    #google-login { display:flex; align-items:center; justify-content:center; gap:12px; width:100%; font:500 14px Arial,sans-serif; background:white; color:#202124; border-radius:22px; height:44px }
+    #login-screen button:disabled { opacity:.62; cursor:not-allowed }
+    #cloud-login label { display:block; margin:12px 0; font-size:12px }
+    #cloud-login input { display:block; width:100%; padding:10px; margin-top:5px; font-size:16px; border:1px solid #434c5b; background:#0c0e12; color:white; border-radius:7px }
+    .login-actions { display:flex; gap:10px }
+    .login-actions button, #login-retry { flex:1; padding:12px; font-weight:700 }
+    #account { position:relative }
+    #account summary { cursor:pointer; list-style:none; width:32px; height:32px; display:grid; place-items:center; border-radius:50%; overflow:hidden; background:#efb54b; color:#12161f; font-size:12px; font-weight:800 }
+    #account summary::-webkit-details-marker { display:none }
+    #account-photo { width:32px; height:32px; object-fit:cover }
+    .account-card { position:absolute; top:44px; right:0; width:min(285px,90vw); padding:16px; border:1px solid #8793aa40; border-radius:12px; box-shadow:0 16px 44px #0005; font-size:13px; overflow-wrap:anywhere }
+    .account-card button { display:block; width:100%; text-align:left; padding:11px 8px; border-radius:6px }
+    .account-card button:hover { background:#e5a93c1a }
+    #account-state { margin:12px 0 6px; padding:8px; border-radius:6px; background:#e5a93c1a }
+    @media(max-width:390px) { header [onclick="forceAppRefresh()"] { display:none } }
   </style>
 </head>
 
-<body class="min-h-screen flex flex-col lg:flex-row font-sans text-gray-200 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+<body class="locked min-h-screen flex flex-col lg:flex-row font-sans text-gray-200 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+  <section id="login-screen" aria-labelledby="login-title">
+    <div class="login-card">
+      <div class="login-banner"><span>myfit</span></div>
+      <div class="login-content">
+        <h1 id="login-title">Your training log</h1>
+        <p>Sign in to save your sets and pick up where you left off on any device.</p>
+        <button type="button" id="google-login" disabled>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.07 5.07 0 0 1-2.2 3.32v2.77h3.57c2.09-1.92 3.27-4.75 3.27-8.1z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.65l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06a6.6 6.6 0 0 1-6.16-4.56H2.18v2.84A11 11 0 0 0 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09a6.6 6.6 0 0 1 0-4.18V7.07H2.18a11 11 0 0 0 0 9.86z"/>
+            <path fill="#EA4335" d="M12 5.36c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.6 10.6 0 0 0 12 1 11 11 0 0 0 2.18 7.07l3.66 2.84A6.6 6.6 0 0 1 12 5.36z"/>
+          </svg>
+          Continue with Google
+        </button>
+        <div role="status" id="login-note">Checking your session…</div>
+        <form hidden id="cloud-login">
+          <label>Email<input id="cloud-email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
+          <label>Password<input id="cloud-password" type="password" autocomplete="current-password" required placeholder="Your password"></label>
+          <div class="login-actions">
+            <button class="btn-gold">Sign in</button>
+            <button id="cloud-create" class="btn-dark">Create account</button>
+          </div>
+        </form>
+        <button id="login-retry" class="btn-dark" hidden>Try again</button>
+      </div>
+    </div>
+  </section>
+
 
   <!-- ======================================================== -->
   <!-- 1. DESKTOP SIDEBAR -->
@@ -557,6 +609,20 @@
           <span id="theme-toggle-icon" class="text-amber-400 flex items-center"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
           <span id="theme-toggle-text" class="text-[10.5px] hidden sm:inline">Light</span>
         </button>
+        <details id="account">
+          <summary aria-label="Account menu" title="Account menu"><img hidden id="account-photo" alt="" referrerpolicy="no-referrer"><span id="account-initials"></span></summary>
+          <div class="account-card dashboard-card">
+            <strong id="account-name" class="text-white"></strong>
+            <div id="account-email" class="text-gray-400 text-xs"></div>
+            <div id="account-state" class="text-amber-400" role="status">Checking backup…</div>
+            <button id="account-sync">Sync now</button>
+            <button id="account-progress">Workout history &amp; backups</button>
+            <button id="account-export">Download workouts (.json)</button>
+            <hr class="border-gray-500/30 my-1">
+            <button id="account-switch">Switch account</button>
+            <button id="cloud-out" class="text-red-400">Sign out</button>
+          </div>
+        </details>
       </div>
     </header>
 
@@ -1110,37 +1176,8 @@
               <div>In cloud<strong id="cloud-count" class="block text-lg text-white">—</strong></div>
             </div>
             <p role="status" id="cloud-message" class="text-xs text-gray-400 leading-relaxed">Your finished workouts are saved on this device.</p>
-            <details hidden id="phone-panel" class="rounded border border-amber-500/30 p-3 text-xs">
-              <summary id="phone-title" class="cursor-pointer font-bold text-amber-400">Sign in by mobile</summary>
-              <p id="phone-help" class="mt-2 text-gray-400 leading-relaxed"></p>
-              <form id="phone-form" class="mt-3">
-                <label for="phone-number" class="block text-gray-300 mb-1">Mobile number with country code</label>
-                <input id="phone-number" type="tel" autocomplete="tel" required maxlength="24" placeholder="+91 98765 43210" class="w-full rounded btn-dark p-2.5">
-                <div id="phone-challenge" hidden>
-                  <label for="phone-code" class="block text-gray-300 mb-1 mt-3">SMS verification code</label>
-                  <input id="phone-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" class="w-full rounded btn-dark p-2.5 font-mono tracking-widest">
-                </div>
-                <p role="status" id="phone-message" class="text-gray-300 mt-2"></p>
-                <div class="flex flex-wrap gap-2 mt-2">
-                  <button id="phone-submit" class="btn-gold rounded px-3 py-2">Send code</button>
-                  <button hidden id="phone-resend" type="button" class="btn-dark rounded px-3 py-2 disabled:opacity-60">Resend</button>
-                  <button hidden id="phone-edit" type="button" class="btn-dark rounded px-3 py-2">Change number</button>
-                </div>
-              </form>
-            </details>
-            <form hidden id="cloud-login">
-              <div class="flex flex-wrap gap-2">
-                <input id="cloud-email" aria-label="Email" type="email" autocomplete="username" placeholder="Email" required class="flex-1 min-w-0 w-full rounded btn-dark p-2 text-xs">
-                <input id="cloud-password" aria-label="Password" type="password" autocomplete="current-password" placeholder="Password" minlength="8" required class="flex-1 min-w-0 w-full rounded btn-dark p-2 text-xs">
-              </div>
-              <div class="flex gap-2 mt-2">
-                <button class="btn-gold rounded text-xs font-bold p-2">Sign in</button>
-                <button id="cloud-create" class="btn-dark rounded text-xs p-2">Create account</button>
-              </div>
-            </form>
             <div class="flex flex-wrap gap-2 text-xs font-semibold">
               <button hidden class="btn-gold rounded px-3 py-2" id="cloud-sync">Sync now</button>
-              <button hidden class="btn-dark rounded px-3 py-2" id="cloud-out">Sign out</button>
               <button onclick="exportSessionJSON()" class="btn-dark rounded px-3 py-2">Download backup</button>
               <button id="import-backup" class="btn-dark rounded px-3 py-2">Import JSON</button>
               <input type="file" hidden id="backup-file" accept=".json,application/json">
@@ -1340,7 +1377,7 @@
   <div id="toast-container" class="fixed top-16 right-4 z-50 space-y-2 pointer-events-none"></div>
 
   <!-- APPLICATION LOGIC ENGINE (Cache-busted) -->
-  <script src="./app.js?v=3.12.0"></script>
-  <script src="./cloud.js?v=3.12.0"></script>
+  <script src="./app.js?v=3.13.0"></script>
+  <script src="./cloud.js?v=3.13.0"></script>
 </body>
 </html>
