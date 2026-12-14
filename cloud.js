@@ -106,6 +106,7 @@ window.workoutCloud = (() => {
   function status(label, message) {
     el('cloud-state').textContent = label;
     el('account-state').textContent = label === 'Backed up' ? 'Synced · ' + new Date().toLocaleTimeString() : label;
+    el('profile-status').textContent = el('account-state').textContent;
     el('cloud-message').textContent = message;
   }
   function counts(records) {
@@ -155,6 +156,7 @@ window.workoutCloud = (() => {
       }
       el('cloud-count').textContent = result.records.length;
       status('Backed up', accountLabel(user) + ' · Finished workouts synced ' + new Date().toLocaleString());
+      if (result.changed && AppState.activeNav === 'dashboard') renderDashboardView();
       if (result.changed && AppState.activeNav === 'progress') renderProgressView();
     } catch (error) {
       if (error.code === 'PGRST205') {
@@ -180,6 +182,7 @@ window.workoutCloud = (() => {
     el('account-initials').textContent = name.trim().split(/\s+/).slice(0,2).map(s => s[0]).join('').toUpperCase();
     const picture = el('account-photo');
     const initials = el('account-initials');
+    picture.removeAttribute('src');
     picture.hidden = true;
     initials.hidden = false;
     const url = metadata.avatar_url || metadata.picture;
@@ -187,6 +190,7 @@ window.workoutCloud = (() => {
       picture.onload = () => { picture.hidden = false; initials.hidden = true; };
       picture.src = url;
     }
+    renderIdentity();
   }
 
   async function handleSession(user, revision) {

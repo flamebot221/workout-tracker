@@ -514,7 +514,9 @@ function restoreRestTimerIfActive() {
 
 function adjustRestTimer(sec) {
   AppState.timerRemaining = Math.max(0, AppState.timerRemaining + sec);
+  if (!AppState.timerRemaining) return cancelRestTimer();
   AppState.timerTotal = Math.max(AppState.timerTotal, AppState.timerRemaining);
+  saveStorage(STORAGE_KEYS.REST_TARGET, {target: Date.now()+AppState.timerRemaining*1000, total: AppState.timerTotal, context: AppState.timerContext});
   updateRestWidgetUI();
   triggerHaptic('tap');
 }
@@ -559,11 +561,11 @@ function weightStep(ex) {
 function stepControl(ex) {
   if (ex.weighted === false || ['run', 'hold'].includes(ex.trackType)) return '';
   const step = weightStep(ex);
-  return `<label class="block text-[11px] text-gray-400">Smallest change in logged weight
+  return `<label title="Use 5 kg for 2.5 kg per side, or the step per dumbbell">Step
     <select class="load-step rounded bg-[#161B24] text-amber-300 p-1" data-id="${ex.id}">
       ${loadSteps.map(n => `<option value="${n}" ${n === step ? 'selected' : ''}>${n} kg</option>`).join('')}
     </select>
-    <span class="block mt-1">For 2.5 kg per side, choose 5 kg. For dumbbells, use the step per hand.</span>
+
   </label>`;
 }
 
@@ -705,7 +707,7 @@ function switchNavTab(tabName) {
   AppState.activeNav = tabName;
   saveStorage(STORAGE_KEYS.LAST_TAB, tabName);
 
-  const sectionTitles = { dashboard: 'Dashboard', workouts: 'Workouts', tracker: 'Track Session', diet: 'Diet Log', progress: 'Progress & Logs' };
+  const sectionTitles = { dashboard: 'Home', workouts: 'Routine', tracker: 'Train', diet: 'Diet Log', progress: 'Progress & Logs', profile: 'Profile' };
   const headerTitle = document.getElementById('header-section-title');
   if (headerTitle) headerTitle.innerText = sectionTitles[tabName] || 'Dashboard';
 
@@ -714,6 +716,7 @@ function switchNavTab(tabName) {
     workouts: document.getElementById('view-workouts'),
     tracker: document.getElementById('view-tracker'),
     diet: document.getElementById('view-diet'),
+    profile: document.getElementById('view-profile'),
     progress: document.getElementById('view-progress')
   };
 
@@ -725,10 +728,12 @@ function switchNavTab(tabName) {
   });
 
   // Desktop sidebar buttons
-  const deskNavs = ['dashboard', 'workouts', 'tracker', 'diet', 'progress'];
+  const deskNavs = ['dashboard', 'workouts', 'tracker', 'progress', 'profile'];
   deskNavs.forEach(id => {
     const btn = document.getElementById(`desk-nav-${id}`);
     if (btn) {
+      if (id === tabName) btn.setAttribute('aria-current','page');
+      else btn.removeAttribute('aria-current');
       if (id === tabName) {
         btn.className = 'w-full flex items-center gap-3 px-3 py-2.5 rounded text-[#E5A93C] bg-[#E5A93C]/10 border border-[#E5A93C]/20 transition-all text-left';
       } else {
@@ -738,10 +743,12 @@ function switchNavTab(tabName) {
   });
 
   // Mobile bottom bar buttons
-  const mobNavs = ['dashboard', 'workouts', 'tracker', 'diet', 'progress'];
+  const mobNavs = ['dashboard', 'workouts', 'tracker', 'progress', 'profile'];
   mobNavs.forEach(id => {
     const btn = document.getElementById(`mob-nav-${id}`);
     if (btn) {
+      if (id === tabName) btn.setAttribute('aria-current','page');
+      else btn.removeAttribute('aria-current');
       if (id === tabName) {
         btn.className = 'flex flex-col items-center justify-center p-1.5 rounded text-[#E5A93C] bg-[#E5A93C]/10 transition-colors';
       } else {
@@ -757,6 +764,10 @@ function switchNavTab(tabName) {
   else if (tabName === 'tracker') renderTrackerView();
   else if (tabName === 'diet') renderDietView();
   else if (tabName === 'progress') renderProgressView();
+  else if (tabName === 'profile') {
+    renderIdentity();
+    document.getElementById('profile-theme').textContent = getStoredTheme() === 'light' ? 'Light' : 'Dark';
+  }
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1054,7 +1065,7 @@ function renderDashboardView() {
   renderPersonalGoals();
 
   // Populate Today's Workout Card
-  const todayDay = WORKOUT_DAYS.find(d => d.id === AppState.currentDayId) || WORKOUT_DAYS[1];
+  const todayDay = WORKOUT_DAYS.find(d => d.id === getTodayDayId()) || WORKOUT_DAYS[1];
   const title = document.getElementById('dash-workout-title');
   const subtitle = document.getElementById('dash-workout-subtitle');
   const listContainer = document.getElementById('dash-exercise-list');
@@ -1063,64 +1074,12 @@ function renderDashboardView() {
   const logs = loadStorage(STORAGE_KEYS.LOGS, []);
   const todayStr = new Date().toISOString().slice(0, 10);
   const activeLog = logs.find(l => l.date === todayStr && l.inProgress && l.exercises?.some(e => e.sets?.some(hasLoggedSetValue)));
-  const bannerContainer = document.getElementById('active-session-banner-container');
-  const startBtn = document.getElementById('dash-start-workout-btn');
-
-  if (activeLog && bannerContainer) {
-    const totalSets = activeLog.totalSets || activeLog.exercises.reduce((acc, e) => acc + (e.sets?.length || 0), 0);
-    const completedSets = activeLog.completedSets || activeLog.exercises.reduce((acc, e) => acc + (e.sets?.filter(s => s.completed)?.length || 0), 0);
-    const workoutDay = WORKOUT_DAYS.find(d => d.id === activeLog.dayId) || todayDay;
-
-    bannerContainer.innerHTML = `
-      <div class="dashboard-card p-4 border-2 border-amber-500/60 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl mb-4">
-        <div class="flex items-center gap-3">
-          <span class="w-3 h-3 rounded-sm bg-amber-400 animate-pulse flex-shrink-0"></span>
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-black text-amber-400 uppercase tracking-wider flex items-center gap-1.5">${icon('zap', 'w-3.5 h-3.5')}Workout In Progress</span>
-              <span class="text-[10px] text-gray-300 font-mono bg-black/40 px-2 py-0.5 rounded border border-white/10">${completedSets} / ${totalSets} items logged</span>
-            </div>
-            <h3 class="text-sm font-bold text-white mt-1">${workoutDay.name}: ${workoutDay.title}</h3>
-            <p class="text-[11px] text-gray-300 mt-0.5">Session left off mid-workout. Tap Resume to continue tracking right where you left off.</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2 flex-shrink-0">
-          <button onclick="resetActiveWorkoutSession()" class="px-3 py-2 rounded btn-dark text-xs text-gray-400 hover:text-white">Discard</button>
-          <button onclick="resumeActiveWorkoutSession('${activeLog.dayId}')" class="px-5 py-2.5 rounded btn-gold text-xs font-extrabold shadow flex items-center gap-1.5">
-            <span class="flex items-center gap-1.5">Resume Workout ${icon('arrowRight', 'w-3.5 h-3.5')}</span>
-          </button>
-        </div>
-      </div>
-    `;
-    bannerContainer.classList.remove('hidden');
-
-    if (startBtn) {
-      startBtn.innerHTML = `
-        <span class="flex items-center justify-center gap-1.5">${icon('zap', 'w-3.5 h-3.5')}Resume In-Progress Session (${completedSets}/${totalSets} done)</span>
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-      `;
-      startBtn.onclick = () => resumeActiveWorkoutSession(activeLog.dayId);
-    }
-  } else {
-    if (bannerContainer) {
-      bannerContainer.innerHTML = '';
-      bannerContainer.classList.add('hidden');
-    }
-    if (startBtn) {
-      startBtn.innerHTML = `
-        <span>Start Workout & Track Sets</span>
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-      `;
-      startBtn.onclick = () => startTodayWorkoutSession();
-    }
-  }
-
-  if (startBtn) startBtn.hidden = !activeLog && !todayDay.exercises.length;
+  const finished = logs.some(l => l.date === todayStr && l.dayId === todayDay.id && !l.inProgress && l.exercises?.some(e => e.sets.some(s => s.completed)));
+  renderHomeLaunch(todayDay, activeLog, finished);
   if (title) title.innerText = `${todayDay.name}: ${todayDay.title}`;
   if (subtitle) subtitle.innerText = todayDay.subtitle;
   const dashTime = document.getElementById('dash-workout-time');
   if (dashTime) dashTime.innerText = dayTime(todayDay);
-  if (startBtn && !activeLog) startBtn.innerHTML = `<span>${todayDay.exercises[0]?.trackType === 'run' ? 'Start Run & Track Time' : 'Start Workout & Track Sets'}</span><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>`;
 
   if (listContainer) {
     listContainer.innerHTML = '';
@@ -1173,7 +1132,7 @@ function renderDashboardView() {
 }
 
 function toggleDashExerciseDone(exerciseId, el) {
-  const todayDay = WORKOUT_DAYS.find(d => d.id === AppState.currentDayId) || WORKOUT_DAYS[1];
+  const todayDay = WORKOUT_DAYS.find(d => d.id === getTodayDayId()) || WORKOUT_DAYS[1];
   const logs = loadStorage(STORAGE_KEYS.LOGS, []);
   const todayStr = new Date().toISOString().slice(0, 10);
   let log = logs.find(l => l.date === todayStr && l.dayId === todayDay.id);
@@ -1300,36 +1259,6 @@ function renderTodayChecklist() {
 // ----------------------------------------------------
 // 10D. WEEKLY SPLIT CONSISTENCY (Rendered from WORKOUT_DAYS)
 // ----------------------------------------------------
-function renderWeeklySplit() {
-  const grid = document.getElementById('weekly-split-grid');
-  const summary = document.getElementById('weekly-split-summary');
-  if (!grid) return;
-
-  const order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-  const short = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
-  let trainingDays = 0;
-
-  grid.innerHTML = '';
-  order.forEach(id => {
-    const day = WORKOUT_DAYS.find(d => d.id === id);
-    if (!day) return;
-    const isRest = day.exercises.length === 0;
-    if (!isRest) trainingDays++;
-
-    const label = isRest ? 'REST' : (day.badge || day.title).toUpperCase();
-    const color = isRest ? 'text-gray-500' : 'text-emerald-400';
-    const cell = document.createElement('div');
-    cell.className = 'flex flex-col items-center gap-1';
-    cell.innerHTML = `
-      <span class="text-[10px] text-gray-400">${short[id]}</span>
-      <span class="text-[8px] ${color} font-bold">${label}</span>
-    `;
-    grid.appendChild(cell);
-  });
-
-  if (summary) summary.innerText = `${trainingDays} Gym + ${7 - trainingDays} Rest`;
-}
-
 function startTodayWorkoutSession() {
   AppState.currentDayId = getTodayDayId();
   switchNavTab('tracker');
@@ -1492,7 +1421,7 @@ function autoSaveWorkoutSession(edited = false) {
 
   const entry = {
     date: todayStr,
-    timestamp: logs[existingIdx]?.timestamp || new Date().toISOString(),
+    timestamp: logs[existingIdx]?.timestamp || container.dataset.started || new Date().toISOString(),
     lastModified: new Date().toISOString(),
     dayId: day.id,
     dayName: day.name,
@@ -1538,6 +1467,7 @@ function resetActiveWorkoutSession() {
   const filtered = logs.filter(l => !(l.date === todayStr && l.dayId === AppState.currentDayId));
   saveStorage(STORAGE_KEYS.LOGS, filtered);
   saveStorage(STORAGE_KEYS.ACTIVE_DRAFT, null);
+  delete document.getElementById('tracker-exercise-cards').dataset.session;
   showToast('In-progress workout session cleared.', 'info');
   renderDashboardView();
   if (AppState.activeNav === 'tracker') renderTrackerView();
@@ -1556,6 +1486,9 @@ function renderTrackerView() {
   const runSession = day.exercises[0]?.trackType === 'run';
   const restSession = day.exercises.length === 0;
   document.getElementById('session-save').hidden = restSession;
+  document.getElementById('session-footer').hidden = restSession;
+  document.getElementById('pick-session').hidden = !restSession;
+  document.querySelector('.rest-presets').hidden = restSession;
   const warmupCard = document.getElementById('warmup-timer-card');
   const cardioCard = document.getElementById('cardio-timer-card');
   const warmupText = document.getElementById('tracker-warmup-text');
@@ -1569,11 +1502,18 @@ function renderTrackerView() {
   const logs = loadStorage(STORAGE_KEYS.LOGS, []);
   const todayStr = new Date().toISOString().slice(0, 10);
   const existingLog = logs.find(l => l.date === todayStr && l.dayId === day.id);
+  const sessionKey = todayStr + day.id;
+  if (container.dataset.session !== sessionKey) {
+    container.dataset.session = sessionKey;
+    container.dataset.started = existingLog?.timestamp || new Date().toISOString();
+  }
+  const priorLogs = logs.filter(l => l.date !== todayStr);
 
   day.exercises.forEach((ex, exIdx) => {
     const setsCount = AppState.isDeload ? Math.max(1, ex.sets - 1) : ex.sets;
-    const card = document.createElement('div');
-    card.className = 'dashboard-card p-4 space-y-3';
+    const card = document.createElement('details');
+    card.className = 'dashboard-card lift-card';
+    const previous = previousSets(logs,ex.id,todayStr);
 
     let setsRowsHtml = '';
     for (let s = 1; s <= setsCount; s++) {
@@ -1605,7 +1545,7 @@ function renderTrackerView() {
 
       setsRowsHtml += `
         <div class="set-row flex items-center gap-2 py-2 border-b border-white/[0.04] last:border-b-0 text-xs" data-exercise-id="${ex.id}" data-set-num="${s}">
-          <span class="w-6 font-mono font-bold text-gray-400">#${s}</span>
+          <span class="set-info">Set ${s}<small class="set-previous" title="Previous session"></small></span>
           <div class="flex-1 flex items-center gap-2">${logFieldsHtml}</div>
           <!-- Square Set Completion Button -->
           <button class="btn-check-set w-9 h-9 rounded flex items-center justify-center transition-all ${
@@ -1617,40 +1557,28 @@ function renderTrackerView() {
       `;
     }
 
+    const weighted = ex.weighted !== false && !['hold','run'].includes(ex.trackType);
     card.innerHTML = `
-      <div class="pb-2 border-b border-white/[0.06]">
-        <div>
-          <h4 class="text-xs font-extrabold text-white">${ex.name}</h4>
-          <span class="text-[10px] text-amber-400 font-mono font-semibold">${getExerciseTargetText(ex, setsCount)}${ex.rest ? ` • ${ex.rest}s rest` : ''}</span>
+      <summary>
+        <span class="lift-index">${String(exIdx+1).padStart(2,'0')}</span>
+        <span class="lift-name">${ex.name}<small>${getExerciseTargetText(ex,setsCount)}${ex.rest ? ' · ' + ex.rest + 's rest' : ''}</small></span>
+        <span class="lift-state"></span>
+      </summary>
+      <div class="lift-body">
+        <div id="hint-${ex.id}">${targetHint(loadNextSessionTarget(ex,priorLogs))}</div>
+        <div class="set-labels"><span>Previous</span><span>${weighted ? 'Weight (kg)' : ''}</span><span>${ex.trackType === 'hold' ? 'Time' : ex.trackType === 'run' ? 'Run' : 'Reps'}</span><span>Done</span></div>
+        ${setsRowsHtml}
+        <div id="prog-alert-${ex.id}" hidden></div>
+        <div class="lift-options">
+          ${stepControl(ex)}
+          ${ex.cues ? `<details><summary>Form tips</summary><p>${ex.cues}</p></details>` : ''}
+          ${exIdx < day.exercises.length-1 ? '<button type="button" onclick="startRestTimer(120)">Rest 2 min</button>' : ''}
         </div>
-        ${ex.cues ? `<p class="text-[10.5px] text-gray-400 leading-relaxed mt-1.5">${ex.cues}</p>` : ''}
-      </div>
-
-      ${stepControl(ex)}
-      <div id="hint-${ex.id}">${targetHint(loadNextSessionTarget(ex, logs))}</div>
-      <div class="space-y-0.5">${setsRowsHtml}</div>
-      <div id="prog-alert-${ex.id}" class="mt-2 text-[11px] p-2.5 rounded hidden"></div>
-    `;
-
+      </div>`;
+    wireExercise(card,ex,previous);
     container.appendChild(card);
-
-    // Exercise-to-Exercise Transition Rest Divider
-    if (exIdx < day.exercises.length - 1) {
-      const nextEx = day.exercises[exIdx + 1];
-      const transCard = document.createElement('div');
-      transCard.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded bg-[#161B24]/90 border border-white/[0.05] shadow-inner';
-      transCard.innerHTML = `
-        <div class="flex items-center gap-2.5 text-xs">
-          <span class="text-base">⏭️</span>
-          <span class="text-gray-300">Finished ${ex.name}? Rest before <strong class="text-amber-400 font-bold">${nextEx.name}</strong></span>
-        </div>
-        <button onclick="startRestTimer(120, 'Transition: ${ex.name} → ${nextEx.name}')" class="px-3.5 py-1.5 rounded btn-dark text-xs font-mono font-bold text-amber-400 border border-amber-500/25 hover:bg-amber-500/15 flex items-center justify-center gap-1.5 transition-colors">
-          <span class="flex items-center gap-1.5">${icon('timer', 'w-3.5 h-3.5')}Start 120s Transition Rest</span>
-        </button>
-      `;
-      container.appendChild(transCard);
-    }
   });
+  markNextExercise(container);
 
   function refreshCoach(exId) {
     const ex = day.exercises.find(e => e.id === exId);
@@ -1673,7 +1601,7 @@ function renderTrackerView() {
       const steps = loadStorage(STORAGE_KEYS.LOAD_STEPS, {});
       steps[ex.id] = Number(select.value);
       saveStorage(STORAGE_KEYS.LOAD_STEPS, steps);
-      document.getElementById(`hint-${ex.id}`).innerHTML = targetHint(loadNextSessionTarget(ex, logs));
+      document.getElementById(`hint-${ex.id}`).innerHTML = targetHint(loadNextSessionTarget(ex, priorLogs));
       refreshCoach(ex.id);
     };
     if (existingLog?.inProgress) refreshCoach(ex.id);
@@ -1706,7 +1634,15 @@ function renderTrackerView() {
         btn.className = 'btn-check-set w-9 h-9 rounded flex items-center justify-center text-xs font-bold btn-dark transition-all';
       }
 
+      btn.setAttribute('aria-pressed',String(!isDone));
       refreshCoach(exId);
+      const card = row.closest('.lift-card');
+      markNextExercise(container, card);
+      if (!card.open) {
+        const next = container.querySelector('.is-next > summary') || document.getElementById('session-save-bottom');
+        next.focus({preventScroll:true});
+        next.scrollIntoView({block:'nearest'});
+      }
       // Immediate auto-save to storage
       autoSaveWorkoutSession(true);
     };
@@ -1758,7 +1694,7 @@ function saveActiveWorkoutSession() {
 
   const entry = {
     date: todayStr,
-    timestamp: logs[existingIdx]?.timestamp || new Date().toISOString(),
+    timestamp: logs[existingIdx]?.timestamp || container.dataset.started || new Date().toISOString(),
     completedAt: new Date().toISOString(),
     dayId: day.id,
     dayName: day.name,
@@ -1793,13 +1729,14 @@ function saveActiveWorkoutSession() {
   triggerHaptic('success');
   playDing();
   showToast('Workout session finished and logged.', 'success');
-  showProgressionWinsModal(day, exerciseData);
+  cancelRestTimer();
+  showProgressionWinsModal(day, exerciseData, sessionDuration(entry.timestamp, entry.completedAt), record.volume);
 }
 
 // ----------------------------------------------------
 // 12B. PROGRESSION WINS MODAL (shown on session finish)
 // ----------------------------------------------------
-function showProgressionWinsModal(day, exerciseData) {
+function showProgressionWinsModal(day, exerciseData, duration, volume) {
   // Build list of exercises with suggestions
   const wins = [];
   exerciseData.forEach(exEntry => {
@@ -1842,18 +1779,23 @@ function showProgressionWinsModal(day, exerciseData) {
   modal.id = 'progression-wins-modal';
   modal.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm';
   modal.innerHTML = `
-    <div class="dashboard-card w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl border border-white/[0.12]">
+    <div role="dialog" aria-modal="true" aria-label="Workout complete" class="dashboard-card w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl border border-white/[0.12]">
       <div class="flex items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-extrabold text-white flex items-center gap-2">
             ${icon('zap', 'w-4 h-4 text-amber-400')}
-            Session Complete!
+            Workout complete
           </h2>
-          <p class="text-[11px] text-gray-400 mt-0.5">${completedSets} / ${totalSets} sets logged · ${day.name}: ${day.title}</p>
+          <p class="text-[11px] text-gray-400 mt-0.5">${day.name} · ${day.title}</p>
         </div>
         <button onclick="closeProgressionWinsModal()" class="w-8 h-8 rounded btn-dark flex items-center justify-center text-gray-400 hover:text-white flex-shrink-0">✕</button>
       </div>
 
+      <div class="finish-stats">
+        <div>Duration<strong>${duration}</strong></div>
+        <div>Sets done<strong>${completedSets} / ${totalSets}</strong></div>
+        ${volume > 0 ? `<div>Lifted<strong>${volume.toLocaleString()} kg</strong></div>` : ''}
+      </div>
       ${wins.length > 0 ? `
       <div class="p-3 rounded bg-amber-500/10 border border-amber-500/30">
         <div class="text-[11px] font-bold text-amber-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
@@ -1875,6 +1817,7 @@ function showProgressionWinsModal(day, exerciseData) {
   `;
 
   document.body.appendChild(modal);
+  modal.querySelector('button').focus();
 }
 
 function closeProgressionWinsModal() {
@@ -2500,6 +2443,7 @@ function toggleTheme() {
   const current = getStoredTheme();
   const next = current === 'dark' ? 'light' : 'dark';
   applyTheme(next, true);
+  document.getElementById('profile-theme').textContent = next === 'light' ? 'Light' : 'Dark';
   triggerHaptic('tap');
 }
 

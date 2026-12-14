@@ -1,13 +1,15 @@
 // Service Worker for myfit PWA
-// Version 3.15.0 - Personal goals
-const CACHE_NAME = 'myfit-workout-v3.15.0';
+// Version 3.16.0 - Training interface
+const CACHE_NAME = 'myfit-workout-v3.16.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './app.js?v=3.15.0',
-  './routine.js?v=3.15.0',
-  './goals.js?v=3.15.0',
-  './cloud.js?v=3.15.0',
+  './app.js?v=3.16.0',
+  './routine.js?v=3.16.0',
+  './goals.js?v=3.16.0',
+  './training-ui.js?v=3.16.0',
+  './training.css?v=3.16.0',
+  './cloud.js?v=3.16.0',
   './manifest.json',
   './icon.svg',
   './hero_mountain_banner.jpg',
@@ -49,7 +51,7 @@ self.addEventListener('fetch', (event) => {
   if (host.endsWith('.supabase.co') || host.endsWith('.googleusercontent.com') || new URL(url).searchParams.has('code')) return;
 
   // For app HTML and JS: Network First to prevent stale UI caching
-  if (event.request.mode === 'navigate' || url.endsWith('.html') || url.includes('app.js') || url.includes('cloud.js') || url.includes('routine.js') || url.includes('goals.js') || url.endsWith('/')) {
+  if (event.request.mode === 'navigate' || url.endsWith('.html') || url.includes('app.js') || url.includes('training-ui.js') || url.includes('training.css') || url.includes('cloud.js') || url.includes('routine.js') || url.includes('goals.js') || url.endsWith('/')) {
     event.respondWith(
       fetch(event.request)
         .then((networkResponse) => {

@@ -88,7 +88,7 @@
     input {
       user-select: auto;
     }
-    
+
     /* Strict square button & input geometry per user request */
     button, input, select {
       border-radius: 6px;
@@ -502,6 +502,7 @@
     .goal-actions button { flex:1; padding:11px; font-weight:bold; font-size:14px }
     #goal-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)); gap:10px }
   </style>
+  <link rel="stylesheet" href="./training.css?v=3.16.0">
 </head>
 
 <body class="locked min-h-screen flex flex-col lg:flex-row font-sans text-gray-200 antialiased selection:bg-amber-500/30 selection:text-amber-200">
@@ -557,27 +558,28 @@
       <nav class="space-y-1.5 text-xs font-semibold">
         <button id="desk-nav-dashboard" onclick="switchNavTab('dashboard')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded text-[#E5A93C] bg-[#E5A93C]/10 border border-[#E5A93C]/20 transition-all text-left">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-          <span>Dashboard</span>
+          <span>Home</span>
         </button>
 
         <button id="desk-nav-workouts" onclick="switchNavTab('workouts')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded text-gray-400 hover:text-white hover:bg-white/[0.03] border border-transparent transition-all text-left">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-          <span>Workouts</span>
+          <span>Routine</span>
         </button>
 
         <button id="desk-nav-tracker" onclick="switchNavTab('tracker')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded text-gray-400 hover:text-white hover:bg-white/[0.03] border border-transparent transition-all text-left">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-          <span>Track Session</span>
+          <span>Train</span>
         </button>
 
-        <button id="desk-nav-diet" onclick="switchNavTab('diet')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded text-gray-400 hover:text-white hover:bg-white/[0.03] border border-transparent transition-all text-left">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v7a3 3 0 0 0 3 3v10M7 2v6M10 2v6"/><path d="M17 2c-1.5 1-2 3-2 5s.5 3 2 3v12"/></svg>
-          <span>Diet Log</span>
-        </button>
+
 
         <button id="desk-nav-progress" onclick="switchNavTab('progress')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded text-gray-400 hover:text-white hover:bg-white/[0.03] border border-transparent transition-all text-left">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-          <span>Progress & Logs</span>
+          <span>Progress</span>
+        </button>
+      <button id="desk-nav-profile" onclick="switchNavTab('profile')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded text-gray-400 hover:text-white hover:bg-white/[0.03] border border-transparent transition-all text-left">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2" stroke-linecap="round"/></svg>
+          <span>Profile</span>
         </button>
       </nav>
     </div>
@@ -602,7 +604,7 @@
 
     <!-- TOP HEADER BAR -->
     <header class="sticky top-0 z-30 bg-[#0C0E12]/95 backdrop-blur-md border-b border-white/[0.07] px-4 lg:px-7 py-3 flex items-center justify-between gap-4">
-      
+
       <!-- Mobile Brand Logo -->
       <!-- Left: mobile brand + desktop section title -->
       <div class="flex items-center gap-3 flex-1 min-w-0">
@@ -614,7 +616,7 @@
 
       <!-- Right Header Items: Date, Deload Toggle & Quick Rest -->
       <div class="flex items-center gap-2 sm:gap-2.5">
-        
+
         <!-- Date Badge -->
         <div class="hidden sm:flex items-center gap-1.5 text-xs text-gray-400 bg-[#161B24] border border-white/[0.07] px-2.5 py-1 rounded font-mono">
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
@@ -673,20 +675,21 @@
       <!-- ======================================================== -->
       <div id="view-dashboard" class="space-y-6">
 
-        <!-- HERO SCENIC MOUNTAIN BANNER -->
-        <div class="hero-banner p-6 sm:p-7 relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
-          <div class="relative z-10 max-w-xl">
-            <h1 id="hero-greeting" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Good Evening,</h1>
-            <h2 id="hero-plan" class="text-xl sm:text-2xl font-bold text-gray-200 mt-0.5">My weekly routine</h2>
-            <p class="text-xs text-amber-300/90 italic mt-2 font-medium">"Discipline compounds. Results follow."</p>
+        <section class="hero-banner home-hero">
+          <div class="identity">
+            <button class="user-photo" onclick="switchNavTab('profile')" aria-label="Open profile"></button>
+            <div><h1 id="hero-greeting"></h1><span id="hero-plan">My weekly routine</span></div>
           </div>
-
-          <button data-goals class="relative z-10 btn-gold text-xs px-4 py-2 font-bold">Personal goals</button>
-        </div>
+          <div class="launch">
+            <div><h2 id="hero-session"></h2><p id="hero-detail"></p></div>
+            <button id="dash-start-workout-btn" class="btn-gold"></button>
+          </div>
+        </section>
+        <section class="dashboard-card week-panel">
+          <div class="week-title"><h2>This week</h2><span id="weekly-split-summary"></span></div>
+          <div id="weekly-split-grid"></div>
+        </section>
         <div id="goal-stats" hidden></div>
-
-        <!-- ACTIVE WORKOUT RECOVERY BANNER (Shown automatically if user left mid-workout) -->
-        <div id="active-session-banner-container" class="hidden"></div>
 
         <!-- MAIN 2-COLUMN SECTION: Today's Workout + Daily Goals & Checklist -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -695,9 +698,9 @@
           <!-- LEFT 7 COLS: TODAY'S WORKOUT -->
           <!-- ============================================== -->
           <div class="lg:col-span-7 space-y-4">
-            
+
             <div class="dashboard-card card-feature p-4 sm:p-5">
-              
+
               <!-- Card Header -->
               <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-1 pb-3 border-b border-white/[0.06] mb-3">
                 <div>
@@ -718,18 +721,7 @@
                 <!-- Dynamically generated -->
               </div>
 
-              <!-- Bottom Actions -->
-              <div class="pt-3 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-3">
-                <button id="dash-start-workout-btn" onclick="startTodayWorkoutSession()" class="w-full sm:w-auto px-5 py-2.5 rounded btn-gold flex items-center justify-center gap-2 text-xs font-extrabold tracking-wide shadow-md">
-                  <span>Start Workout & Track Sets</span>
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                </button>
-
-                <button onclick="switchNavTab('workouts')" class="text-xs text-gray-400 hover:text-amber-400 transition-colors flex items-center gap-1 font-semibold">
-                  <span>View 7-Day Schedule &rarr;</span>
-                </button>
-              </div>
-
+              <button onclick="switchNavTab('workouts')" class="text-xs text-amber-400 font-semibold py-2">View weekly routine →</button>
             </div>
 
             <section id="weight-trend" class="dashboard-card p-4" hidden>
@@ -744,14 +736,14 @@
           <!-- RIGHT 5 COLS: GOALS, CHECKLIST & QUICK LOG -->
           <!-- ============================================== -->
           <div class="lg:col-span-5 space-y-4">
-            
+
             <!-- QUICK LOG TILES (Grounded in Real Measurements) -->
             <div class="dashboard-card p-4">
               <span class="block text-xs font-bold text-white uppercase tracking-wider mb-2.5 pb-2 border-b border-white/[0.06]">
                 Quick Entry
               </span>
               <div class="grid grid-cols-5 gap-1.5 text-center">
-                
+
                 <button onclick="quickLogItem('weight')" class="p-2 rounded bg-[#161B24] border border-white/[0.06] hover:border-[#E5A93C]/50 text-gray-300 hover:text-white flex flex-col items-center gap-1.5 transition-all">
                   <span class="text-amber-400/90"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="3"/><path d="M6.5 8h11l1.2 10.3a2 2 0 0 1-2 2.2H7.3a2 2 0 0 1-2-2.2z"/></svg></span>
                   <span class="text-[10px] font-bold">Weight</span>
@@ -797,34 +789,18 @@
               </div>
             </div>
 
-            <!-- WEEKLY PLAN CONSISTENCY (rendered from WORKOUT_DAYS) -->
-            <div class="dashboard-card p-4">
-              <div class="flex items-center justify-between mb-2.5">
-                <h3 class="text-xs font-bold text-white uppercase tracking-wider">Weekly Schedule Consistency</h3>
-                <span id="weekly-split-summary" class="text-xs font-black text-emerald-400 font-mono">—</span>
-              </div>
-
-              <!-- Rendered dynamically so it always matches the real plan -->
-              <div id="weekly-split-grid" class="grid grid-cols-7 gap-1 text-center font-mono"></div>
+            <div class="dashboard-card home-tools">
+              <button onclick="switchNavTab('diet')">Diet log <span>→</span></button>
+              <button data-goals>Personal goals <span>→</span></button>
             </div>
-
-            <!-- QUOTE BANNER -->
-            <div class="quote-banner p-4 relative overflow-hidden">
-              <h4 class="text-sm font-extrabold text-white">Progress,<br>not perfection.</h4>
-              <p class="text-[9px] font-bold text-amber-400 uppercase tracking-widest mt-2">CONSISTENCY CREATES FREEDOM.</p>
-            </div>
-
           </div>
-
         </div>
-
       </div>
 
-      <!-- ======================================================== -->
       <!-- TAB 2: WORKOUTS & 7-DAY SCHEDULE -->
       <!-- ======================================================== -->
       <div id="view-workouts" class="hidden space-y-5">
-        
+
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 id="program-heading" class="text-xl font-black text-white tracking-tight">Weekly workout plan</h2>
@@ -885,7 +861,7 @@
       <!-- TAB 3: TRACK SESSION (Interactive Set Logger + Rest Timers) -->
       <!-- ======================================================== -->
       <div id="view-tracker" class="hidden space-y-5">
-        
+
         <!-- Active Header & Rest Station -->
         <div class="dashboard-card card-feature p-4 sm:p-5 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.06]">
@@ -911,41 +887,11 @@
             </div>
           </div>
 
-          <!-- DEDICATED REST TIMER STATION (Between Sets & Workouts) -->
-          <div class="pt-1">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-[11px] font-bold text-amber-400 flex items-center gap-1.5 uppercase tracking-wider">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4"/><path d="M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg> Prescribed Rest Timers
-              </span>
-              <span class="text-[10px] text-gray-400">Tap to start countdown</span>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button onclick="startRestTimer(60, 'Rest: Arms, Calves & Abs')" class="p-2.5 rounded bg-[#161B24] border border-white/[0.08] hover:border-amber-400/50 text-left transition-all">
-                <div class="text-[10px] text-gray-400 uppercase font-bold">Isolation Lifts</div>
-                <div class="text-sm font-black text-amber-400 font-mono mt-0.5">60–75s</div>
-                <div class="text-[9.5px] text-gray-500">Arms, Calves, Leg Curls</div>
-              </button>
-
-              <button onclick="startRestTimer(90, 'Rest: Shoulders & Upper Accessories')" class="p-2.5 rounded bg-[#161B24] border border-white/[0.08] hover:border-amber-400/50 text-left transition-all">
-                <div class="text-[10px] text-gray-400 uppercase font-bold">Secondary Lifts</div>
-                <div class="text-sm font-black text-amber-400 font-mono mt-0.5">90s</div>
-                <div class="text-[9.5px] text-gray-500">DB Shoulder Press, Rows</div>
-              </button>
-
-              <button onclick="startRestTimer(100, 'Rest: Primary Upper Lifts')" class="p-2.5 rounded bg-[#161B24] border border-white/[0.08] hover:border-amber-400/50 text-left transition-all">
-                <div class="text-[10px] text-gray-400 uppercase font-bold">Main Compounds</div>
-                <div class="text-sm font-black text-amber-400 font-mono mt-0.5">100–120s</div>
-                <div class="text-[9.5px] text-gray-500">Flat DB Bench, Lat Pulldown</div>
-              </button>
-
-              <button onclick="startRestTimer(120, 'Rest & Transition to Next Exercise')" class="p-2.5 rounded bg-[#161B24] border border-white/[0.08] hover:border-amber-400/50 text-left transition-all">
-                <div class="text-[10px] text-gray-400 uppercase font-bold">Exercise Transition</div>
-                <div class="text-sm font-black text-amber-400 font-mono mt-0.5">120s (2 min)</div>
-                <div class="text-[9.5px] text-gray-500">Moving to next movement</div>
-              </button>
-            </div>
+          <div class="rest-presets"><span>Quick rest</span>
+            <button onclick="startRestTimer(60)">60s</button><button onclick="startRestTimer(90)">90s</button>
+            <button onclick="startRestTimer(120)">120s</button><button onclick="startRestTimer(150)">150s</button>
           </div>
+          <button id="pick-session" class="btn-gold p-3 w-full" onclick="switchNavTab('workouts')" hidden>Choose another workout</button>
         </div>
 
         <!-- 8-Minute Warmup Counter Bar -->
@@ -986,13 +932,13 @@
         </div>
 
         <!-- Save Session Action (Square Button) -->
-        <div class="p-4 dashboard-card flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div id="session-footer" class="p-4 dashboard-card flex flex-col sm:flex-row items-center justify-between gap-3">
           <div>
             <h4 class="text-xs font-bold text-white">Ready to Finish?</h4>
             <p class="text-[11px] text-gray-400">Saves each exercise's relevant log and marks this session complete.</p>
           </div>
 
-          <button id="session-save" onclick="saveActiveWorkoutSession()" class="w-full sm:w-auto px-6 py-3 rounded btn-gold text-xs font-extrabold shadow-lg">
+          <button id="session-save-bottom" onclick="saveActiveWorkoutSession()" class="w-full sm:w-auto px-6 py-3 rounded btn-gold text-xs font-extrabold shadow-lg">
             Save & Complete Session
           </button>
         </div>
@@ -1072,7 +1018,7 @@
       <!-- TAB 5: PROGRESS & LOGS (Weigh-ins, Rolling Avg, Waist) -->
       <!-- ======================================================== -->
       <div id="view-progress" class="hidden space-y-5">
-        
+
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-xl font-black text-white tracking-tight">Progress &amp; history</h2>
@@ -1170,6 +1116,26 @@
 
       </div>
 
+      <section id="view-profile" class="hidden">
+        <div class="hero-banner home-hero identity">
+          <span class="user-photo"></span>
+          <div><h2 id="profile-name"></h2><p id="profile-email"></p></div>
+        </div>
+        <h3>Training &amp; preferences</h3>
+        <div class="dashboard-card home-tools">
+          <button data-action="account-routine">My workout routine <span>→</span></button>
+          <button data-goals>Personal goals <span>→</span></button>
+          <button onclick="switchNavTab('diet')">Diet log <span>→</span></button>
+          <button onclick="toggleTheme()">Appearance <span id="profile-theme"></span></button>
+        </div>
+        <h3>Account &amp; backup</h3>
+        <div class="dashboard-card home-tools">
+          <button data-action="account-sync">Sync now <span id="profile-status"></span></button>
+          <button data-action="account-export">Download workouts <span>JSON ↓</span></button>
+          <button data-action="account-switch">Switch account <span>→</span></button>
+          <button data-action="cloud-out">Sign out</button>
+        </div>
+      </section>
     </main>
 
   </div>
@@ -1179,7 +1145,7 @@
   <!-- ======================================================== -->
   <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0C0E12]/95 backdrop-blur-xl border-t border-white/[0.08] px-3 py-2">
     <div class="max-w-md mx-auto grid grid-cols-5 gap-1 text-center">
-      
+
       <!-- Nav Button 1: Dashboard -->
       <button id="mob-nav-dashboard" onclick="switchNavTab('dashboard')" class="flex flex-col items-center justify-center p-1.5 rounded text-[#E5A93C] bg-[#E5A93C]/10 transition-colors">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
@@ -1189,24 +1155,25 @@
       <!-- Nav Button 2: Workouts -->
       <button id="mob-nav-workouts" onclick="switchNavTab('workouts')" class="flex flex-col items-center justify-center p-1.5 rounded text-gray-400 hover:text-white transition-colors">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-        <span class="text-[10px] font-medium mt-0.5">Plan</span>
+        <span class="text-[10px] font-medium mt-0.5">Routine</span>
       </button>
 
       <!-- Nav Button 3: Track Session -->
       <button id="mob-nav-tracker" onclick="switchNavTab('tracker')" class="flex flex-col items-center justify-center p-1.5 rounded text-gray-400 hover:text-white transition-colors">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-        <span class="text-[10px] font-medium mt-0.5">Track</span>
+        <span class="text-[10px] font-medium mt-0.5">Train</span>
       </button>
 
-      <button id="mob-nav-diet" onclick="switchNavTab('diet')" class="flex flex-col items-center justify-center p-1.5 rounded text-gray-400 hover:text-white transition-colors">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v7a3 3 0 0 0 3 3v10M7 2v6M10 2v6"/><path d="M17 2c-1.5 1-2 3-2 5s.5 3 2 3v12"/></svg>
-        <span class="text-[10px] font-medium mt-0.5">Diet</span>
-      </button>
+
 
       <!-- Nav Button 4: Progress -->
       <button id="mob-nav-progress" onclick="switchNavTab('progress')" class="flex flex-col items-center justify-center p-1.5 rounded text-gray-400 hover:text-white transition-colors">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-        <span class="text-[10px] font-medium mt-0.5">Logs</span>
+        <span class="text-[10px] font-medium mt-0.5">Progress</span>
+      </button>
+      <button id="mob-nav-profile" onclick="switchNavTab('profile')" class="flex flex-col items-center justify-center p-1.5 rounded text-gray-400 hover:text-white transition-colors">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2" stroke-linecap="round"/></svg>
+        <span class="text-[10px] font-medium mt-0.5">Profile</span>
       </button>
 
     </div>
@@ -1238,7 +1205,7 @@
       <div class="flex items-center gap-1.5">
         <button onclick="adjustRestTimer(-15)" class="px-2.5 py-1 rounded btn-dark text-xs font-mono font-bold">-15s</button>
         <button onclick="adjustRestTimer(15)" class="px-2.5 py-1 rounded btn-dark text-xs font-mono font-bold">+15s</button>
-        <button onclick="cancelRestTimer()" class="px-3 py-1 rounded btn-gold text-xs font-bold">Skip / Done</button>
+        <button onclick="cancelRestTimer()" class="px-3 py-1 rounded btn-gold text-xs font-bold">Skip</button>
       </div>
     </div>
 
@@ -1323,9 +1290,10 @@
       </div>
     </fieldset>
   </template>
-  <script src="./app.js?v=3.15.0"></script>
-  <script src="./routine.js?v=3.15.0"></script>
-  <script src="./goals.js?v=3.15.0"></script>
-  <script src="./cloud.js?v=3.15.0"></script>
+  <script src="./app.js?v=3.16.0"></script>
+  <script src="./routine.js?v=3.16.0"></script>
+  <script src="./goals.js?v=3.16.0"></script>
+  <script src="./training-ui.js?v=3.16.0"></script>
+  <script src="./cloud.js?v=3.16.0"></script>
 </body>
 </html>
