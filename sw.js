@@ -1,11 +1,11 @@
 // Service Worker for myfit 12-Week Transformation PWA
-// Version 3.11.0 - Updated workout plan
-const CACHE_NAME = 'myfit-workout-v3.11.0';
+// Version 3.12.0 - Updated workout plan
+const CACHE_NAME = 'myfit-workout-v3.12.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './app.js?v=3.11.0',
-  './cloud.js?v=3.11.0',
+  './app.js?v=3.12.0',
+  './cloud.js?v=3.12.0',
   './manifest.json',
   './icon.svg',
   './hero_mountain_banner.jpg',

@@ -53,3 +53,60 @@ test('unsafe imports are rejected and drafts survive restore', () => {
   a.saveStorage('pumpd_workout_logs_v2',[{...entry, inProgress:true}]);
   assert.equal(a.restoreWorkoutLogs([record]),false);
 });
+
+test('mobile login and account linking use separate OTP flows', async () => {
+  const a = device();
+  const fields = {};
+  a.document.getElementById = id => fields[id] ||= {value:'', focus() {}};
+  const get = name => fields['phone-' + name];
+  const calls = [];
+  const mock = method => async input => {
+    calls.push({method, ...input});
+    return {error: input.token === '000000' ? {message:'Invalid code'} : null};
+  };
+  a.setInterval = () => 1;
+  a.clearInterval = () => {};
+  let enabled = false;
+  a.fetch = async () => ({ok:true, json:async () => ({external:{phone:enabled}})});
+  const show = a.setupPhone({
+    signInWithOtp:mock('login'), verifyOtp:mock('verify'), updateUser:mock('link')
+  },'owner');
+  const submit = async () => {
+    get('form').onsubmit({preventDefault() {}});
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  show(null);
+  get('panel').open = true;
+  await get('panel').ontoggle();
+  assert.equal(get('submit').disabled,true);
+  enabled = true;
+  await get('panel').ontoggle();
+  assert.equal(get('submit').disabled,false);
+  assert.equal(a.mobileNumber('123'),null);
+  assert.equal(a.mobileNumber('+1 (202) 555-0123'),'+12025550123');
+  get('number').value = '98765 43210';
+  await submit();
+  assert.equal(calls[0].phone,'+919876543210');
+  assert.equal(calls[0].options.shouldCreateUser,true);
+  assert.equal(get('resend').disabled,true);
+  get('code').value = '000000';
+  await submit();
+  assert.equal(get('message').textContent,'Invalid code');
+  get('code').value = '123456';
+  await submit();
+  assert.equal(calls[2].type,'sms');
+  a.localStorage.setItem('owner','abc');
+  show({id:'abc',email:'sample@example.com'});
+  get('number').value = '+12025550123';
+  await submit();
+  assert.equal(calls[3].method,'link');
+  get('code').value = '123456';
+  await submit();
+  assert.equal(calls[4].type,'phone_change');
+  show({id:'abc',phone:'12025550123'});
+  assert.equal(get('panel').hidden,true);
+  show(null);
+  get('number').value = '+12025550123';
+  await submit();
+  assert.equal(calls[5].options.shouldCreateUser,false);
+});

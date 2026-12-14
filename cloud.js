@@ -69,6 +69,131 @@ async function syncWorkouts(local, remote, upload) {
   return { records, changed };
 }
 
+function mobileNumber(value) {
+  const compact = value.replace(/[\s().-]/g, '');
+  const phone = /^\d{10}$/.test(compact) ? '+91' + compact : compact;
+  return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : null;
+}
+
+function accountLabel(user) {
+  return user.email || (user.phone ? 'Mobile ending in ' + user.phone.slice(-4) : 'your account');
+}
+
+function setupPhone(auth, ownerKey) {
+  const get = name => document.getElementById('phone-' + name);
+  const number = get('number'), code = get('code'), submit = get('submit');
+  const resend = get('resend'), edit = get('edit'), message = get('message');
+  let account = null, pending = null, timer, busy = false, generation = 0;
+  function reset() {
+    generation++;
+    clearInterval(timer);
+    pending = null;
+    busy = false;
+    code.value = message.textContent = '';
+    number.readOnly = code.required = submit.disabled = edit.disabled = false;
+    get('challenge').hidden = edit.hidden = resend.hidden = true;
+    submit.textContent = 'Send code';
+  }
+  function cooldown() {
+    clearInterval(timer);
+    const until = Date.now() + 60000;
+    function tick() {
+      const seconds = Math.ceil((until - Date.now()) / 1000);
+      resend.disabled = seconds > 0;
+      resend.textContent = seconds > 0 ? 'Resend in ' + seconds + 's' : 'Resend code';
+      if (seconds <= 0) clearInterval(timer);
+    }
+    timer = setInterval(tick, 1000);
+    tick();
+  }
+  async function run(verify) {
+    if (busy || submit.disabled) return;
+    const phone = pending || mobileNumber(number.value);
+    if (!phone) {
+      message.textContent = 'Enter 10 Indian digits or include the country code, for example +91 98765 43210.';
+      return;
+    }
+    const current = generation;
+    busy = submit.disabled = edit.disabled = number.readOnly = true;
+    message.textContent = verify ? 'Checking code…' : 'Requesting code…';
+    try {
+      let result;
+      if (verify) {
+        result = await auth.verifyOtp({phone, token: code.value.trim(), type: account ? 'phone_change' : 'sms'});
+      } else if (account) {
+        result = await auth.updateUser({phone});
+      } else {
+        result = await auth.signInWithOtp({phone, options: {channel: 'sms', shouldCreateUser: !localStorage.getItem(ownerKey)}});
+      }
+      if (current !== generation) return;
+      if (result.error) {
+        message.textContent = /disabled|not enabled|unsupported.*provider/i.test(result.error.message)
+          ? 'Mobile sign-in is unavailable. Use email until SMS is enabled in Supabase.'
+          : result.error.message;
+        return;
+      }
+      if (verify) {
+        reset();
+        message.textContent = 'Code verified.';
+        return;
+      }
+      pending = number.value = phone;
+      code.value = '';
+      code.required = true;
+      get('challenge').hidden = resend.hidden = edit.hidden = false;
+      submit.textContent = account ? 'Verify and link' : 'Verify and sign in';
+      message.textContent = 'Enter the code sent to the number ending in ' + phone.slice(-4) + '.';
+      cooldown();
+      code.focus();
+    } catch {
+      if (current === generation) message.textContent = 'Connection failed. Please retry.';
+    } finally {
+      if (current === generation) {
+        busy = submit.disabled = edit.disabled = false;
+        number.readOnly = !!pending;
+      }
+    }
+  }
+  get('panel').ontoggle = async () => {
+    if (!get('panel').open || pending || busy) return;
+    const current = generation;
+    submit.disabled = true;
+    message.textContent = 'Checking SMS availability…';
+    try {
+      const response = await fetch(supabaseConfig.url + '/auth/v1/settings', {
+        headers: {apikey: supabaseConfig.publishableKey}, cache: 'no-store'
+      });
+      if (!response.ok) throw Error('Settings unavailable');
+      const settings = await response.json();
+      if (current !== generation) return;
+      const enabled = settings.external?.phone === true && !settings.phone_autoconfirm;
+      submit.disabled = !enabled;
+      message.textContent = enabled ? '' : 'SMS verification is not enabled yet. Use email for now.';
+    } catch {
+      if (current !== generation) return;
+      message.textContent = 'Could not check SMS availability. Reopen this panel to retry.';
+    }
+  };
+  get('form').onsubmit = event => { event.preventDefault(); run(!!pending); };
+  resend.onclick = () => run(false);
+  edit.onclick = () => { reset(); number.focus(); };
+  return user => {
+    if (user?.id !== account?.id || user?.phone !== account?.phone) {
+      reset();
+      number.value = '';
+      get('panel').open = false;
+    }
+    account = user;
+    const owner = localStorage.getItem(ownerKey);
+    get('panel').hidden = !!user && (!!user.phone || (!!owner && owner !== user.id));
+    get('title').textContent = user ? 'Link a mobile number' : 'Sign in by mobile';
+    get('help').textContent = user
+      ? 'Add mobile sign-in to this account and keep your workout history.'
+      : 'Already use email? Sign in below first and link your mobile to keep the same history. ' +
+        (owner ? 'Use the number linked to this browser’s account.' : 'A new number creates a tracker account.');
+  };
+}
+
 window.workoutCloud = (() => {
   const el = id => document.getElementById(id);
   const ownerKey = 'pumpd_cloud_owner_v1';
@@ -126,7 +251,7 @@ window.workoutCloud = (() => {
       });
       counts(result.records);
       el('cloud-count').textContent = result.records.length;
-      status('Backed up', user.email + ' · Finished workouts synced ' + new Date().toLocaleString());
+      status('Backed up', accountLabel(user) + ' · Finished workouts synced ' + new Date().toLocaleString());
       if (result.changed && AppState.activeNav === 'progress') renderProgressView();
     } catch (error) {
       if (error.code === 'PGRST205') {
@@ -161,9 +286,11 @@ window.workoutCloud = (() => {
         if (error) status('Sign-in failed', error.message);
         else if (!data.session) status('Check email', 'Confirm your email, then sign in here.');
       };
+      const showPhone = setupPhone(db.auth, ownerKey);
       db.auth.onAuthStateChange((event, session) => {
         if (event === 'TOKEN_REFRESHED') return;
         const user = session?.user;
+        showPhone(user);
         el('cloud-login').hidden = !!user;
         el('cloud-sync').hidden = el('cloud-out').hidden = !user;
         el('cloud-count').textContent = '—';
@@ -172,7 +299,7 @@ window.workoutCloud = (() => {
           return;
         }
         if (!localStorage.getItem(ownerKey)) {
-          if (!confirm('Link this browser to ' + user.email + ' and sync all finished workouts? Local copies remain after sign-out.')) {
+          if (!confirm('Link this browser to ' + accountLabel(user) + ' and sync all finished workouts? Local copies remain after sign-out.')) {
             setTimeout(() => db.auth.signOut({scope: 'local'}), 0);
             return;
           }
