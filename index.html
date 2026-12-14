@@ -549,7 +549,7 @@
         <!-- Force Sync / Refresh Button (Instant update on Android) -->
         <button onclick="forceAppRefresh()" title="Reload newest version & clear cache" class="flex items-center gap-1.5 text-[11px] font-semibold px-2 py-1.5 rounded bg-[#161B24] border border-white/[0.08] text-gray-300 hover:text-amber-400 hover:border-amber-400/40 transition-all">
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4v6h-6"/><path d="M3 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L21 8M3 16l2.6 2.4A9 9 0 0 0 20.5 15"/></svg>
-          <span class="text-[10.5px] hidden sm:inline">Sync</span>
+          <span class="text-[10.5px] hidden sm:inline">Refresh</span>
         </button>
 
         <!-- Theme Toggle: Dark (Default) / Creamy Light Mode -->
@@ -1090,10 +1090,46 @@
         
         <div class="flex items-center justify-between">
           <div>
-            <h2 class="text-xl font-black text-white tracking-tight">Progress & Body Metrics</h2>
-            <p class="text-xs text-gray-400">Rolling 7-day weigh-in average & 2-week diagnostic advisor</p>
+            <h2 class="text-xl font-black text-white tracking-tight">Progress &amp; history</h2>
+            <p class="text-xs text-gray-400">Workout history, recovery and body metrics</p>
           </div>
         </div>
+
+        <section class="dashboard-card overflow-hidden" aria-labelledby="backup-title">
+          <div class="p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <svg class="w-6 h-6 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M7 18H6a5 5 0 0 1-.4-10A7 7 0 0 1 19 9a4.5 4.5 0 0 1-1 9h-1M12 21V10m-4 4 4-4 4 4"/></svg>
+                <h3 id="backup-title" class="text-sm font-bold text-white">Workout backup</h3>
+              </div>
+              <span id="cloud-state" class="text-[11px] font-bold px-2 py-1 rounded bg-amber-500/10 text-amber-400">On device</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs text-gray-400">
+              <div>Sessions<strong id="local-count" class="block text-lg text-white">—</strong></div>
+              <div>Sets done<strong id="set-count" class="block text-lg text-white">—</strong></div>
+              <div>In cloud<strong id="cloud-count" class="block text-lg text-white">—</strong></div>
+            </div>
+            <p role="status" id="cloud-message" class="text-xs text-gray-400 leading-relaxed">Your finished workouts are saved on this device.</p>
+            <form hidden id="cloud-login">
+              <div class="flex flex-wrap gap-2">
+                <input id="cloud-email" aria-label="Email" type="email" autocomplete="username" placeholder="Email" required class="flex-1 min-w-0 w-full rounded btn-dark p-2 text-xs">
+                <input id="cloud-password" aria-label="Password" type="password" autocomplete="current-password" placeholder="Password" minlength="8" required class="flex-1 min-w-0 w-full rounded btn-dark p-2 text-xs">
+              </div>
+              <div class="flex gap-2 mt-2">
+                <button class="btn-gold rounded text-xs font-bold p-2">Sign in</button>
+                <button id="cloud-create" class="btn-dark rounded text-xs p-2">Create account</button>
+              </div>
+            </form>
+            <div class="flex flex-wrap gap-2 text-xs font-semibold">
+              <button hidden class="btn-gold rounded px-3 py-2" id="cloud-sync">Sync now</button>
+              <button hidden class="btn-dark rounded px-3 py-2" id="cloud-out">Sign out</button>
+              <button onclick="exportSessionJSON()" class="btn-dark rounded px-3 py-2">Download backup</button>
+              <button id="import-backup" class="btn-dark rounded px-3 py-2">Import JSON</button>
+              <input type="file" hidden id="backup-file" accept=".json,application/json">
+              <a href="#session-history-summary" class="text-amber-400 px-2 py-2">View history ↓</a>
+            </div>
+          </div>
+        </section>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <!-- Metric 1: Weight Rolling Avg -->
@@ -1173,14 +1209,15 @@
         <div class="dashboard-card p-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-white/[0.06] mb-3 gap-2">
             <div>
-              <h3 class="text-xs font-bold text-white uppercase tracking-wider">Workout Session Database</h3>
-              <p class="text-[10.5px] text-gray-400 mt-0.5">Every finished session is stored automatically on this device.</p>
+              <h3 class="text-xs font-bold text-white uppercase tracking-wider">Session history</h3>
+              <p class="text-[10.5px] text-gray-400 mt-0.5">Tap a workout to review every exercise and set.</p>
             </div>
             <div class="flex items-center gap-2 flex-shrink-0">
               <button onclick="exportSessionCSV()" class="px-2.5 py-1.5 rounded btn-dark text-[11px] font-semibold">Export CSV</button>
               <button onclick="exportSessionJSON()" class="px-2.5 py-1.5 rounded btn-dark text-[11px] font-semibold">Export JSON</button>
             </div>
           </div>
+          <input type="search" id="history-search" placeholder="Find a workout, exercise or date" aria-label="Search session history" class="w-full btn-dark p-2 text-xs mb-3" oninput="filterHistory()">
           <div id="session-history-summary" class="text-[11px] text-gray-400 mb-2"></div>
           <div id="session-history-container" class="space-y-2 text-xs"></div>
         </div>
@@ -1285,6 +1322,7 @@
   <div id="toast-container" class="fixed top-16 right-4 z-50 space-y-2 pointer-events-none"></div>
 
   <!-- APPLICATION LOGIC ENGINE (Cache-busted) -->
-  <script src="./app.js?v=3.9.1"></script>
+  <script src="./app.js?v=3.11.0"></script>
+  <script src="./cloud.js?v=3.11.0"></script>
 </body>
 </html>

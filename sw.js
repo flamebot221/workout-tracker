@@ -1,10 +1,11 @@
 // Service Worker for myfit 12-Week Transformation PWA
-// Version 3.9.1 - Updated workout plan
-const CACHE_NAME = 'myfit-workout-v3.9.1';
+// Version 3.11.0 - Updated workout plan
+const CACHE_NAME = 'myfit-workout-v3.11.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './app.js?v=3.9.1',
+  './app.js?v=3.11.0',
+  './cloud.js?v=3.11.0',
   './manifest.json',
   './icon.svg',
   './hero_mountain_banner.jpg',
@@ -25,7 +26,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (key.startsWith('myfit-workout-') && key !== CACHE_NAME) {
             console.log('Purging old service worker cache:', key);
             return caches.delete(key);
           }
@@ -42,9 +43,11 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = event.request.url;
+  const host = new URL(url).hostname;
+  if (host.endsWith('.supabase.co')) return;
 
   // For app HTML and JS: Network First to prevent stale UI caching
-  if (event.request.mode === 'navigate' || url.endsWith('.html') || url.includes('app.js') || url.endsWith('/')) {
+  if (event.request.mode === 'navigate' || url.endsWith('.html') || url.includes('app.js') || url.includes('cloud.js') || url.endsWith('/')) {
     event.respondWith(
       fetch(event.request)
         .then((networkResponse) => {

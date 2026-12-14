@@ -111,7 +111,7 @@ const STORAGE_KEYS = {
   DIET_CUSTOM_FOODS: 'pumpd_diet_custom_foods_v1',
   LAST_TAB: 'pumpd_last_active_tab_v2',
   REST_TARGET: 'pumpd_rest_timer_target_v2',
-  NEXT_SESSION_TARGETS: 'pumpd_next_session_targets_v1'
+  LOAD_STEPS: 'pumpd_load_steps_v1'
 };
 
 function getExerciseTargetText(ex, setsCount = ex.sets) {
@@ -288,19 +288,20 @@ async function dbPutSession(record) {
     return true;
   } catch (e) {
     fbPutSession(record);
-    return true;
+    return fbGetAllSessions().some(r => JSON.stringify(r) === JSON.stringify(record));
   }
 }
 
 async function dbGetAllSessions() {
   try {
     const db = await openDB();
-    return await new Promise((resolve, reject) => {
+    const records = await new Promise((resolve, reject) => {
       const tx = db.transaction(DB_STORE, 'readonly');
       const req = tx.objectStore(DB_STORE).getAll();
       req.onsuccess = () => resolve(req.result || []);
       req.onerror = () => reject(req.error);
     });
+    return latestSessions([...fbGetAllSessions(), ...records]);
   } catch (e) {
     return fbGetAllSessions();
   }
@@ -326,6 +327,7 @@ async function dbDeleteSession(id) {
 function buildSessionRecord(entry, day) {
   const exercises = (entry.exercises || [])
     .map(e => ({
+      id: e.id,
       name: e.name,
       sets: (e.sets || []).filter(hasLoggedSetValue).map(s => ({
         setNum: s.setNum,
@@ -351,7 +353,8 @@ function buildSessionRecord(entry, day) {
     dayId: entry.dayId,
     dayName: entry.dayName,
     title: day ? day.title : (entry.dayName || ''),
-    completedAt: entry.completedAt || new Date().toISOString(),
+    isDeload: !!entry.isDeload,
+    completedAt: entry.completedAt || entry.timestamp || entry.date + 'T00:00:00.000Z',
     totalSets: entry.totalSets || 0,
     completedSets: entry.completedSets || 0,
     volume: Math.round(volume),
@@ -359,19 +362,26 @@ function buildSessionRecord(entry, day) {
   };
 }
 
-// One-time import of previously finished sessions kept only in localStorage.
+function latestSessions(records) {
+  const latest = new Map();
+  for (const record of records) {
+    const prev = latest.get(record.id);
+    if (!prev || (record.completedAt || '') >= (prev.completedAt || '')) latest.set(record.id, record);
+  }
+  return [...latest.values()];
+}
+
 async function migrateLogsToDB() {
-  try {
-    const existing = await dbGetAllSessions();
-    if (existing.length > 0) return;
-    const logs = loadStorage(STORAGE_KEYS.LOGS, []);
-    const completed = logs.filter(l => !l.inProgress && l.exercises?.some(e => e.sets?.some(hasLoggedSetValue)));
-    for (const entry of completed) {
-      const day = WORKOUT_DAYS.find(d => d.id === entry.dayId);
-      await dbPutSession(buildSessionRecord(entry, day));
-    }
-    if (completed.length) console.info(`Imported ${completed.length} past session(s) into the database.`);
-  } catch (e) {}
+  const existing = await dbGetAllSessions();
+  const logs = loadStorage(STORAGE_KEYS.LOGS, []);
+  const completed = logs.filter(l => !l.inProgress && l.exercises?.some(e => e.sets?.some(hasLoggedSetValue)));
+  const records = completed.map(l => buildSessionRecord(l, WORKOUT_DAYS.find(d => d.id === l.dayId)));
+  const merged = latestSessions([...records, ...existing]);
+  for (const record of merged) {
+    const old = existing.find(r => r.id === record.id);
+    if (!old || old.completedAt < record.completedAt) await dbPutSession(record);
+  }
+  return merged;
 }
 
 // ----------------------------------------------------
@@ -533,117 +543,95 @@ function updateRestWidgetUI() {
 // ----------------------------------------------------
 // 7. DOUBLE PROGRESSION EVALUATOR
 // ----------------------------------------------------
-function checkDoubleProgression(exerciseId, workingSets) {
-  const day = WORKOUT_DAYS.find(d => d.exercises.some(e => e.id === exerciseId));
-  if (!day) return null;
-  const ex = day.exercises.find(e => e.id === exerciseId);
-  if (!ex || ex.trackType === 'run' || ex.trackType === 'hold' || ex.weighted === false || !workingSets || workingSets.length === 0) return null;
+const loadSteps = [0.5, 1, 1.25, 2, 2.5, 4, 5, 7.5, 10];
 
-  const validSets = workingSets.filter(s => s.completed && Number(s.reps) > 0);
-  const targetCount = AppState.isDeload ? Math.max(1, ex.sets - 1) : ex.sets;
+function weightStep(ex) {
+  const saved = loadStorage(STORAGE_KEYS.LOAD_STEPS, {})[ex.id];
+  if (loadSteps.includes(saved)) return saved;
+  return /smith|barbell|ez[- ](?:curl )?bar|plate-loaded|leg press/i.test(ex.equipment) ? 5 : 2.5;
+}
 
-  // --- Extra-rep detection (went BEYOND maxReps) ---
-  if (validSets.length >= targetCount) {
-    const isLeg = ['quadriceps', 'hamstrings', 'glutes', 'calves'].includes(ex.primaryMuscle);
-    const maxExtraReps = Math.max(0, ...validSets.map(s => Number(s.reps) - ex.maxReps));
-    if (maxExtraReps >= 1) {
-      let bump, note;
-      if (maxExtraReps === 1) {
-        bump = isLeg ? 2.5 : 1.25;
-        note = `+1 extra rep over target — small bump`;
-      } else if (maxExtraReps === 2) {
-        bump = isLeg ? 5 : 2.5;
-        note = `+2 extra reps — comfortable increase`;
-      } else {
-        bump = isLeg ? 5 : 2.5;
-        note = `+${maxExtraReps} extra reps — weight was too light`;
+function stepControl(ex) {
+  if (ex.weighted === false || ['run', 'hold'].includes(ex.trackType)) return '';
+  const step = weightStep(ex);
+  return `<label class="block text-[11px] text-gray-400">Smallest change in logged weight
+    <select class="load-step rounded bg-[#161B24] text-amber-300 p-1" data-id="${ex.id}">
+      ${loadSteps.map(n => `<option value="${n}" ${n === step ? 'selected' : ''}>${n} kg</option>`).join('')}
+    </select>
+    <span class="block mt-1">For 2.5 kg per side, choose 5 kg. For dumbbells, use the step per hand.</span>
+  </label>`;
+}
+
+function completeWork(ex, sets) {
+  if (sets?.length !== ex.sets || !sets.every(s => s.completed &&
+      Number.isFinite(+s.weight) && +s.weight > 0 && Number.isInteger(+s.reps) && +s.reps > 0)) return null;
+  return sets.map(s => ({ weight: +s.weight, reps: +s.reps }));
+}
+
+function recentWork(ex, logs, excludeDate) {
+  return logs.filter(l => !l.inProgress && !l.isDeload && l.date !== excludeDate)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map(l => l.exercises?.find(e => e.id === ex.id)?.sets)
+    .filter(sets => sets?.some(s => s.completed && +s.weight > 0 && +s.reps > 0))
+    .slice(0, 2);
+}
+
+function describeWork(sets) {
+  return sets.every(s => s.weight === sets[0].weight)
+    ? `${sets[0].weight} kg × ${sets.map(s => s.reps).join(' / ')} reps`
+    : sets.map(s => `${s.weight} kg × ${s.reps}`).join(' · ');
+}
+
+function coachTarget(ex, sets, priorSets) {
+  if (AppState.isDeload || ex.weighted === false || ['run', 'hold'].includes(ex.trackType)) return null;
+  const work = completeWork(ex, sets);
+  if (!work) return null;
+  const prior = completeWork(ex, priorSets);
+  const step = weightStep(ex);
+  const next = work.map(s => ({ ...s, reps: Math.min(s.reps, ex.maxReps) }));
+  const weakest = work.findIndex(s => s.reps === Math.min(...work.map(w => w.reps)));
+  const low = work[weakest];
+  let reason;
+  if (low.reps >= ex.maxReps) {
+    next.forEach(s => {
+      s.weight = +(s.weight + step).toFixed(2);
+      s.reps = ex.minReps;
+    });
+    reason = `All sets reached ${ex.maxReps} reps. Add ${step} kg and restart at ${ex.minReps} reps.`;
+  } else if (low.reps < ex.minReps && prior?.[weakest].weight === low.weight &&
+             prior[weakest].reps < ex.minReps && low.weight > step) {
+    next.forEach((s, i) => {
+      if (s.weight === low.weight && s.reps < ex.minReps && prior[i].weight === s.weight && prior[i].reps < ex.minReps) {
+        s.weight = +(s.weight - step).toFixed(2);
+        s.reps = ex.minReps;
       }
-      const currentWeight = Number(validSets[0]?.weight) || 0;
-      const suggestedWeight = currentWeight > 0 ? (currentWeight + bump).toFixed(2).replace(/\.00$/, '') : null;
-      const suggestedReps = ex.minReps;
-      const weightStr = suggestedWeight ? ` → Suggested next session: <strong>${suggestedWeight} kg × ${suggestedReps} reps</strong>` : ` → Add <strong>+${bump} kg</strong> next session and drop to ${suggestedReps} reps.`;
-      return {
-        type: 'EXTRA_REPS',
-        msg: `${icon('zap', 'w-3.5 h-3.5 inline -mt-0.5 mr-1')}${note}! Weight was easy.${weightStr}`,
-        suggestion: suggestedWeight ? { weight: Number(suggestedWeight), reps: suggestedReps, bump } : null
-      };
+    });
+    reason = `Below ${ex.minReps} reps twice at the same load. Reduce the struggling sets by ${step} kg.`;
+  } else {
+    next[weakest].reps++;
+    reason = `Keep the load. Aim for one more rep on set ${weakest + 1}.`;
+    if (prior?.every((s, i) => s.weight === work[i].weight)) {
+      const delta = work.reduce((sum, s, i) => sum + s.reps - prior[i].reps, 0);
+      reason = (delta ? `${Math.abs(delta)} ${delta > 0 ? 'more' : 'fewer'} total reps than last time. ` : 'Same total reps as last time. ') + reason;
     }
   }
-
-  if (validSets.length >= targetCount && validSets.every(s => Number(s.reps) >= ex.maxReps)) {
-    const inc = (ex.primaryMuscle === 'quadriceps' || ex.primaryMuscle === 'hamstrings' || ex.primaryMuscle === 'glutes') ? '+2.5–5 kg' : '+1–2.5 kg';
-    const isLeg = ['quadriceps', 'hamstrings', 'glutes', 'calves'].includes(ex.primaryMuscle);
-    const bump = isLeg ? 2.5 : 1.25;
-    const currentWeight = Number(validSets[0]?.weight) || 0;
-    const suggestedWeight = currentWeight > 0 ? (currentWeight + bump).toFixed(2).replace(/\.00$/, '') : null;
-    const suggestedReps = ex.minReps;
-    return {
-      type: 'PROGRESSED',
-      msg: `${icon('target', 'w-3.5 h-3.5 inline -mt-0.5 mr-1')}Milestone achieved — hit ${ex.maxReps} reps on all sets. Add ${inc} next session and reset to ${ex.minReps} reps.`,
-      suggestion: suggestedWeight ? { weight: Number(suggestedWeight), reps: suggestedReps, bump } : null
-    };
-  }
-
-  if (validSets.length >= targetCount && !validSets.every(s => Number(s.reps) >= ex.minReps)) {
-    return {
-      type: 'BELOW',
-      msg: `${icon('alert', 'w-3.5 h-3.5 inline -mt-0.5 mr-1')}Under ${ex.minReps} reps. If this happens twice running, reduce weight by 5–10% to rebuild clean form.`,
-      suggestion: null
-    };
-  }
-
-  return null;
+  return { previous: describeWork(work), plan: describeWork(next), reason };
 }
 
-// ----------------------------------------------------
-// 7B. NEXT-SESSION TARGET PERSISTENCE
-// ----------------------------------------------------
-function saveNextSessionTarget(exerciseId, suggestion) {
-  const store = loadStorage(STORAGE_KEYS.NEXT_SESSION_TARGETS, {});
-  store[exerciseId] = {
-    ...suggestion,
-    savedAt: new Date().toISOString()
-  };
-  saveStorage(STORAGE_KEYS.NEXT_SESSION_TARGETS, store);
+function loadNextSessionTarget(ex, logs = loadStorage(STORAGE_KEYS.LOGS, [])) {
+  const [last, prior] = recentWork(ex, logs);
+  return coachTarget(ex, last, prior);
 }
 
-function loadNextSessionTarget(exerciseId) {
-  const store = loadStorage(STORAGE_KEYS.NEXT_SESSION_TARGETS, {});
-  return store[exerciseId] || null;
+function targetHint(target) {
+  return target ? `<div class="p-2.5 rounded bg-amber-500/10 border border-amber-500/30 text-[11px]">
+    <button type="button" onclick="this.parentElement.hidden=true" class="float-right px-2" aria-label="Dismiss target">✕</button>
+    <div class="text-gray-300">Last: ${target.previous}</div>
+    <div class="font-bold text-amber-300">Next: ${target.plan}</div>
+    <div class="text-gray-400">${target.reason}</div>
+  </div>` : '';
 }
 
-function clearNextSessionTarget(exerciseId) {
-  const store = loadStorage(STORAGE_KEYS.NEXT_SESSION_TARGETS, {});
-  delete store[exerciseId];
-  saveStorage(STORAGE_KEYS.NEXT_SESSION_TARGETS, store);
-}
-
-// Compute and persist suggestions for all exercises in a finished session
-function computeAndSaveAllSuggestions(day, exerciseData) {
-  exerciseData.forEach(exEntry => {
-    const ex = day.exercises.find(e => e.id === exEntry.id);
-    if (!ex || ex.trackType === 'run' || ex.trackType === 'hold' || ex.weighted === false) return;
-
-    const validSets = (exEntry.sets || []).filter(s => s.completed && Number(s.reps) > 0 && Number(s.weight) > 0);
-    if (validSets.length === 0) return;
-
-    const res = checkDoubleProgression(exEntry.id, validSets);
-    if (res && res.suggestion) {
-      const currentWeight = Number(validSets[0]?.weight) || 0;
-      const maxRepsLogged = Math.max(...validSets.map(s => Number(s.reps)));
-      saveNextSessionTarget(exEntry.id, {
-        weight: res.suggestion.weight,
-        reps: res.suggestion.reps,
-        reason: res.type,
-        previousWeight: currentWeight,
-        previousReps: maxRepsLogged,
-        bump: res.suggestion.bump
-      });
-    }
-  });
-}
-
-// ----------------------------------------------------
 // 7C. EXERCISE HISTORY HELPERS (reads from DB sessions)
 // ----------------------------------------------------
 async function getExerciseHistory(exerciseId, limit = 6) {
@@ -1229,7 +1217,9 @@ function toggleDashExerciseDone(exerciseId, el) {
     exLog.sets.forEach(s => s.completed = !isCurrentlyDone);
   }
 
+  if (!log.inProgress) log.completedAt = new Date().toISOString();
   saveStorage(STORAGE_KEYS.LOGS, logs);
+  if (!log.inProgress) window.workoutCloud?.sync();
   renderDashboardView();
   triggerHaptic('tap');
   showToast('Workout progress updated & saved!', 'success');
@@ -1475,7 +1465,7 @@ function renderWorkoutsView() {
 // ----------------------------------------------------
 // 12. RENDER: VIEW 3 — TRACK SESSION (8:30 PM)
 // ----------------------------------------------------
-function autoSaveWorkoutSession() {
+function autoSaveWorkoutSession(edited = false) {
   const container = document.getElementById('tracker-exercise-cards');
   if (!container) return;
 
@@ -1525,6 +1515,8 @@ function autoSaveWorkoutSession() {
 
   const logs = loadStorage(STORAGE_KEYS.LOGS, []);
   const existingIdx = logs.findIndex(l => l.date === todayStr && l.dayId === day.id);
+  // Navigation and page-hide saves must not reopen a finished workout.
+  if (!edited && logs[existingIdx]?.inProgress === false) return;
 
   const entry = {
     date: todayStr,
@@ -1634,7 +1626,7 @@ function renderTrackerView() {
         logFieldsHtml = `<div class="relative flex-1"><input type="number" min="0" step="1" placeholder="reps${ex.isPerLeg ? '/side' : ''}" value="${prevReps}" class="input-reps w-full py-2 px-2.5 rounded bg-[#0C0E12] border border-white/10 text-white font-mono font-bold text-center text-xs focus:outline-none focus:border-amber-400" /><span class="absolute right-2 top-2 text-[9px] text-gray-500 pointer-events-none">REPS</span></div>`;
       } else {
         logFieldsHtml = `
-          <div class="relative flex-1"><input type="number" min="0" step="0.5" placeholder="kg" value="${prevWeight}" class="input-weight w-full py-2 px-2.5 rounded bg-[#0C0E12] border border-white/10 text-white font-mono font-bold text-center text-xs focus:outline-none focus:border-amber-400" /><span class="absolute right-2 top-2 text-[9px] text-gray-500 pointer-events-none">KG</span></div>
+          <div class="relative flex-1"><input type="number" min="0" step="any" placeholder="kg" value="${prevWeight}" class="input-weight w-full py-2 px-2.5 rounded bg-[#0C0E12] border border-white/10 text-white font-mono font-bold text-center text-xs focus:outline-none focus:border-amber-400" /><span class="absolute right-2 top-2 text-[9px] text-gray-500 pointer-events-none">KG</span></div>
           <div class="relative flex-1"><input type="number" min="0" step="1" placeholder="reps${ex.isPerLeg ? '/side' : ''}" value="${prevReps}" class="input-reps w-full py-2 px-2.5 rounded bg-[#0C0E12] border border-white/10 text-white font-mono font-bold text-center text-xs focus:outline-none focus:border-amber-400" /><span class="absolute right-2 top-2 text-[9px] text-gray-500 pointer-events-none">REPS</span></div>`;
       }
 
@@ -1652,29 +1644,6 @@ function renderTrackerView() {
       `;
     }
 
-    // Build next-session hint (from previous session suggestion)
-    const nextTarget = loadNextSessionTarget(ex.id);
-    let hintHtml = '';
-    if (nextTarget && ex.trackType !== 'run' && ex.trackType !== 'hold' && ex.weighted !== false) {
-      const reasonLabel = nextTarget.reason === 'EXTRA_REPS'
-        ? `Went ${nextTarget.previousReps > ex.maxReps ? `+${nextTarget.previousReps - ex.maxReps}` : 'over'} target last time`
-        : `Hit max reps last time`;
-      hintHtml = `
-        <div class="flex items-center justify-between gap-2 p-2.5 rounded bg-amber-500/10 border border-amber-500/30 text-[11px]">
-          <div class="flex items-center gap-2 min-w-0">
-            ${icon('sparkles', 'w-3.5 h-3.5 text-amber-400 flex-shrink-0')}
-            <div class="min-w-0">
-              <span class="text-amber-300 font-bold">Last session: ${nextTarget.previousWeight} kg × ${nextTarget.previousReps} reps</span>
-              <span class="text-gray-400 mx-1">·</span>
-              <span class="text-gray-400">${reasonLabel}</span>
-              <div class="text-amber-400 font-black font-mono mt-0.5">→ Try today: ${nextTarget.weight} kg × ${nextTarget.reps} reps (+${nextTarget.bump} kg bump)</div>
-            </div>
-          </div>
-          <button onclick="clearNextSessionTarget('${ex.id}'); renderTrackerView()" title="Dismiss hint" class="w-6 h-6 rounded btn-dark flex items-center justify-center text-gray-500 hover:text-white flex-shrink-0 text-base leading-none">✕</button>
-        </div>
-      `;
-    }
-
     card.innerHTML = `
       <div class="pb-2 border-b border-white/[0.06]">
         <div>
@@ -1684,7 +1653,8 @@ function renderTrackerView() {
         ${ex.cues ? `<p class="text-[10.5px] text-gray-400 leading-relaxed mt-1.5">${ex.cues}</p>` : ''}
       </div>
 
-      ${hintHtml}
+      ${stepControl(ex)}
+      <div id="hint-${ex.id}">${targetHint(loadNextSessionTarget(ex, logs))}</div>
       <div class="space-y-0.5">${setsRowsHtml}</div>
       <div id="prog-alert-${ex.id}" class="mt-2 text-[11px] p-2.5 rounded hidden"></div>
     `;
@@ -1709,10 +1679,40 @@ function renderTrackerView() {
     }
   });
 
+  function refreshCoach(exId) {
+    const ex = day.exercises.find(e => e.id === exId);
+    const rows = container.querySelectorAll(`.set-row[data-exercise-id="${exId}"]`);
+    const sets = Array.from(rows, row => ({
+      weight: row.querySelector('.input-weight')?.value,
+      reps: row.querySelector('.input-reps')?.value,
+      completed: row.querySelector('.btn-check-set').classList.contains('bg-emerald-500')
+    }));
+    const target = coachTarget(ex, sets, recentWork(ex, logs, todayStr)[0]);
+    const banner = document.getElementById(`prog-alert-${exId}`);
+    banner.className = 'mt-2 text-[11px] p-2.5 rounded bg-amber-950/70 text-amber-300';
+    banner.hidden = !target;
+    banner.textContent = target ? `Next session: ${target.plan}. ${target.reason}` : '';
+  }
+
+  container.querySelectorAll('.load-step').forEach(select => {
+    const ex = day.exercises.find(e => e.id === select.dataset.id);
+    select.onchange = () => {
+      const steps = loadStorage(STORAGE_KEYS.LOAD_STEPS, {});
+      steps[ex.id] = Number(select.value);
+      saveStorage(STORAGE_KEYS.LOAD_STEPS, steps);
+      document.getElementById(`hint-${ex.id}`).innerHTML = targetHint(loadNextSessionTarget(ex, logs));
+      refreshCoach(ex.id);
+    };
+    if (existingLog?.inProgress) refreshCoach(ex.id);
+  });
+
   // Attach live auto-save input listeners across all weight & reps fields
   container.querySelectorAll('.input-weight, .input-reps, .input-duration, .input-duration-left, .input-duration-right, .input-distance').forEach(input => {
-    input.addEventListener('input', () => autoSaveWorkoutSession());
-    input.addEventListener('change', () => autoSaveWorkoutSession());
+    input.addEventListener('input', () => {
+      autoSaveWorkoutSession(true);
+      refreshCoach(input.closest('.set-row').dataset.exerciseId);
+    });
+    input.addEventListener('change', () => autoSaveWorkoutSession(true));
   });
 
   // Attach button events with immediate auto-save
@@ -1733,44 +1733,9 @@ function renderTrackerView() {
         btn.className = 'btn-check-set w-9 h-9 rounded flex items-center justify-center text-xs font-bold btn-dark transition-all';
       }
 
-      // Check double progression
-      const allRows = container.querySelectorAll(`.set-row[data-exercise-id="${exId}"]`);
-      const workingSets = Array.from(allRows).map(r => ({
-        setNum: Number(r.dataset.setNum),
-        weight: Number(r.querySelector('.input-weight')?.value) || 0,
-        reps: Number(r.querySelector('.input-reps')?.value) || 0,
-        completed: r.querySelector('.btn-check-set').classList.contains('bg-emerald-500')
-      }));
-
-      const res = checkDoubleProgression(exId, workingSets);
-      const banner = document.getElementById(`prog-alert-${exId}`);
-      if (banner && res) {
-        banner.innerHTML = res.msg;
-        banner.className = `mt-2 text-[11px] p-2.5 rounded ${
-          res.type === 'PROGRESSED' || res.type === 'EXTRA_REPS'
-            ? 'bg-emerald-950/70 border border-emerald-500/50 text-emerald-300 font-bold' 
-            : 'bg-amber-950/70 border border-amber-500/50 text-amber-300'
-        }`;
-        banner.classList.remove('hidden');
-        // Live-persist the suggestion so it's ready for next session
-        if (res.suggestion && (res.type === 'PROGRESSED' || res.type === 'EXTRA_REPS')) {
-          const currentWeight = Number(workingSets.find(s => s.completed)?.weight) || 0;
-          const maxRepsNow = Math.max(...workingSets.filter(s => s.completed && s.reps > 0).map(s => Number(s.reps)));
-          saveNextSessionTarget(exId, {
-            weight: res.suggestion.weight,
-            reps: res.suggestion.reps,
-            reason: res.type,
-            previousWeight: currentWeight,
-            previousReps: maxRepsNow,
-            bump: res.suggestion.bump
-          });
-        }
-      } else if (banner && !res) {
-        banner.classList.add('hidden');
-      }
-
+      refreshCoach(exId);
       // Immediate auto-save to storage
-      autoSaveWorkoutSession();
+      autoSaveWorkoutSession(true);
     };
   });
 }
@@ -1825,6 +1790,7 @@ function saveActiveWorkoutSession() {
     dayId: day.id,
     dayName: day.name,
     inProgress: false,
+    isDeload: AppState.isDeload,
     totalSets,
     completedSets,
     exercises: exerciseData
@@ -1840,11 +1806,8 @@ function saveActiveWorkoutSession() {
   // (IndexedDB, with an automatic localStorage fallback).
   const record = buildSessionRecord(entry, day);
   if (record.exercises.length > 0) {
-    dbPutSession(record);
+    dbPutSession(record).then(() => window.workoutCloud?.sync());
   }
-
-  // Compute and persist next-session suggestions for all exercises
-  computeAndSaveAllSuggestions(day, exerciseData);
 
   // Auto-check "8:30 PM Workout Session" in Today's Transformation Checklist!
   let todayChecklist = getTodayChecklistState();
@@ -1871,7 +1834,7 @@ function showProgressionWinsModal(day, exerciseData) {
     if (!ex || ex.trackType === 'run' || ex.trackType === 'hold' || ex.weighted === false) return;
     const validSets = (exEntry.sets || []).filter(s => s.completed && Number(s.reps) > 0 && Number(s.weight) > 0);
     if (validSets.length === 0) return;
-    const target = loadNextSessionTarget(exEntry.id);
+    const target = loadNextSessionTarget(ex);
     if (!target) return;
     wins.push({ ex, target, sets: validSets });
   });
@@ -1885,25 +1848,19 @@ function showProgressionWinsModal(day, exerciseData) {
   });
 
   const winsHtml = wins.length === 0
-    ? `<p class="text-gray-400 text-xs">Keep grinding — progression targets will appear once you log sets and hit or exceed your rep targets.</p>`
+    ? `<p class="text-gray-400 text-xs">Targets require all weighted sets with reps and weight logged outside deload mode.</p>`
     : wins.map(({ ex, target, sets }) => {
-        const typeLabel = target.reason === 'EXTRA_REPS'
-          ? `<span class="text-amber-400 font-bold">Went over target</span>`
-          : `<span class="text-emerald-400 font-bold">Hit max reps</span>`;
-        const prevStr = `${target.previousWeight} kg × ${target.previousReps} reps`;
-        const nextStr = `${target.weight} kg × ${target.reps} reps`;
         return `
           <div class="p-3 rounded bg-[#161B24] border border-white/[0.07] space-y-1.5">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="text-xs font-extrabold text-white">${ex.name}</span>
-              ${typeLabel}
             </div>
             <div class="flex items-center gap-3 text-[11px] font-mono flex-wrap">
-              <span class="text-gray-400">Last: <span class="text-white font-bold">${prevStr}</span></span>
+              <span class="text-gray-400">Last: <span class="text-white font-bold">${target.previous}</span></span>
               <span class="text-gray-600">→</span>
-              <span class="text-amber-400">Next: <span class="font-black">${nextStr}</span></span>
-              <span class="text-emerald-400 text-[10px] font-bold">+${target.bump} kg</span>
+              <span class="text-amber-400">Next: <span class="font-black">${target.plan}</span></span>
             </div>
+            <p class="text-xs text-gray-400">${target.reason}</p>
           </div>
         `;
       }).join('');
@@ -1929,7 +1886,7 @@ function showProgressionWinsModal(day, exerciseData) {
         <div class="text-[11px] font-bold text-amber-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
           ${icon('sparkles', 'w-3.5 h-3.5')}Next Session Targets (${wins.length} exercise${wins.length > 1 ? 's' : ''})
         </div>
-        <p class="text-[10.5px] text-gray-400">You exceeded targets on these exercises. Weight bumped, reps reset to bottom of range.</p>
+        <p class="text-[10.5px] text-gray-400">Rep targets follow your set order.</p>
       </div>
       ` : ''}
 
@@ -2102,8 +2059,17 @@ async function renderSessionHistory() {
       </button>
       <div id="session-detail-${s.id}" class="hidden px-3 pb-3 pt-2 space-y-2 border-t border-white/[0.04]"></div>
     `;
+    row.dataset.search = [s.date, s.title, s.dayName, ...s.exercises.map(e => e.name)].join(' ').toLowerCase();
     container.appendChild(row);
   });
+  filterHistory();
+}
+
+function filterHistory() {
+  const query = document.getElementById('history-search').value.trim().toLowerCase();
+  for (const row of document.getElementById('session-history-container').children) {
+    if (row.dataset.search) row.hidden = !row.dataset.search.includes(query);
+  }
 }
 
 function toggleSessionDetail(id) {
@@ -2167,7 +2133,7 @@ async function renderExerciseProgressHistory() {
       if (!exerciseMap[e.name]) exerciseMap[e.name] = [];
       const completedSets = (e.sets || []).filter(st => st.completed && Number(st.weight) > 0 && Number(st.reps) > 0);
       if (completedSets.length > 0) {
-        exerciseMap[e.name].push({ date: s.date, sets: completedSets });
+        exerciseMap[e.name].push({ dayId: s.dayId, date: s.date, sets: completedSets });
       }
     });
   });
@@ -2186,8 +2152,8 @@ async function renderExerciseProgressHistory() {
     const latestMaxReps  = Math.max(...latest.sets.map(s => Number(s.reps)));
 
     // Find next-session target for this exercise (match by name)
-    const exDef = WORKOUT_DAYS.flatMap(d => d.exercises).find(e => e.name === name);
-    const nextTarget = exDef ? loadNextSessionTarget(exDef.id) : null;
+    const exDef = WORKOUT_DAYS.find(d => d.id === latest.dayId)?.exercises.find(e => e.name === name);
+    const nextTarget = exDef ? loadNextSessionTarget(exDef) : null;
 
     // Trend: compare last two sessions
     let trendHtml = '';
@@ -2207,7 +2173,7 @@ async function renderExerciseProgressHistory() {
       const isLatest = idx === 0;
 
       // Check if any set exceeded the exercise's maxReps
-      const exDef2 = WORKOUT_DAYS.flatMap(d => d.exercises).find(e => e.name === name);
+      const exDef2 = WORKOUT_DAYS.find(d => d.id === latest.dayId)?.exercises.find(e => e.name === name);
       const didOvershoot = exDef2 && entry.sets.some(s => Number(s.reps) > exDef2.maxReps);
       const didHitMax    = exDef2 && entry.sets.every(s => Number(s.reps) >= exDef2.maxReps);
 
@@ -2229,8 +2195,8 @@ async function renderExerciseProgressHistory() {
     const nextTargetHtml = nextTarget
       ? `<div class="mt-2 pt-2 border-t border-amber-500/20 flex items-center gap-2 text-[11px]">
            ${icon('sparkles', 'w-3.5 h-3.5 text-amber-400 flex-shrink-0')}
-           <span class="text-amber-300 font-bold">Next session target: ${nextTarget.weight} kg × ${nextTarget.reps} reps</span>
-           <span class="text-gray-500">(+${nextTarget.bump} kg bump)</span>
+           <span class="text-amber-300 font-bold">Next session target: ${nextTarget.plan}</span>
+           <span class="text-gray-500">${nextTarget.reason}</span>
          </div>`
       : '';
 
@@ -2616,8 +2582,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   AppState.isDeload = loadStorage(STORAGE_KEYS.DELOAD, false) === true;
   applyDeloadUI();
-  renderProgressView();
-  migrateLogsToDB();
+  migrateLogsToDB().then(renderProgressView);
 
   const lastTab = loadStorage(STORAGE_KEYS.LAST_TAB, 'dashboard');
   const logs = loadStorage(STORAGE_KEYS.LOGS, []);
@@ -2644,7 +2609,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (newWorker) {
           newWorker.addEventListener('statechange', () => {
             if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              showToast('New update available — tap Sync or reload.', 'info');
+              showToast('New update available — tap Refresh or reload.', 'info');
             }
           });
         }
