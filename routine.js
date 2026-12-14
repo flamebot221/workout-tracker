@@ -56,9 +56,6 @@ function applyRoutine(plan) {
     document.getElementById('program-heading').textContent = 'My weekly routine';
     document.getElementById('program-description').textContent = 'Change your plan from the account menu.';
     document.getElementById('hero-plan').textContent = 'My weekly routine';
-    TODAY_CHECKLIST_ITEMS[0].title = 'Today’s workout';
-    TODAY_CHECKLIST_ITEMS[1].title = 'Workout warm-up';
-    TODAY_CHECKLIST_ITEMS[1].detail = 'Warm up for the session you planned.';
   }
 }
 
@@ -67,7 +64,7 @@ function shouldOfferRoutine(user, previousUse) {
     !loadStorage(STORAGE_KEYS.LOGS, []).length && !loadStorage(STORAGE_KEYS.ACTIVE_DRAFT, null);
 }
 
-function setupRoutine(user, save) {
+function setupRoutine(user, save, firstSetup = false) {
   const el = id => document.getElementById(id);
   const dialog = el('routine-dialog'), form = el('routine-form'), days = el('routine-days');
   const plan = user.user_metadata?.[routineKey] || 'default';
@@ -145,6 +142,7 @@ function setupRoutine(user, save) {
       message.textContent = 'Saving routine…';
       dialog.querySelectorAll('button').forEach(b => b.disabled = true);
       await save(value);
+      if (firstSetup) sessionStorage.setItem('myfit_offer_goals', user.id);
       location.reload();
     } catch (error) {
       message.textContent = error.message || 'Could not save. Check your connection and retry.';

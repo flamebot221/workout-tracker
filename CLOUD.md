@@ -22,7 +22,7 @@ The avatar menu shows name, email and sync status. Use **Sync now**, **Workout h
 
 ## What syncs
 
-Finished workouts sync on login, workout completion, reconnection and manual sync. Each changed version is saved separately. The tracker displays the latest completion per date and workout day. Drafts, body metrics, diet, checklists and exercise increments stay local to the account. Theme is shared by the browser. The standard plan and default weight targets are shared. The selected routine is saved per account.
+Finished workouts sync on login, workout completion, reconnection and manual sync. Each changed version is saved separately. The tracker displays the latest completion per date and workout day. Drafts, body metrics, diet, checklists and exercise increments stay local to the account. Theme is shared by the browser. The standard workout includes exercises, sets, reps, rest periods and lifting guidance. No body weight, diet or timeline defaults are shared. The selected routine and optional targets are saved per account.
 
 The mobile OTP interface has been removed. No SMS provider is needed. Run `node cloud.test.js` and `node progression.test.js` for local regression checks. Live OAuth requires the provider setup above.
 
@@ -33,3 +33,9 @@ After the first successful sync, a fresh profile with no saved choice, prior loc
 Users can keep the five-day plan or build a weekly schedule. Empty days are rest days. Custom workouts support weighted or bodyweight exercises, set counts, rep ranges and rest times. Save online to store the choice in Supabase user metadata under `myfit_routine_v1`. No SQL changes are needed. To limit authentication token size, custom schedules have a 3,000-byte JSON limit. Changing back to the standard plan replaces the custom schedule. Logged workouts remain in history.
 
 Run `node --test routine.test.js cloud.test.js progression.test.js` to check the chooser, history and weight progression.
+
+## Optional personal goals
+
+New users can set preferences after choosing a routine or skip the form. Anyone can open Personal goals from the avatar menu or dashboard. Clear a field and save to remove that target. A duration without a start date starts today.
+
+Supabase profile metadata stores the user's optional targets under `myfit_goals_v1`. Current weight goes into the account's local weigh-in history only. The progress bar uses the first and latest recorded weights from the selected start date. The chart shows up to 30 logged weigh-ins. The calorie intake target and calorie balance are independent user inputs. No intake, deficit or protein prescription is inferred from body weight.

@@ -225,13 +225,20 @@ window.workoutCloud = (() => {
     el('cloud-login').hidden = true;
     el('cloud-sync').hidden = false;
     el('cloud-password').value = '';
-    const openRoutine = setupRoutine(user, async plan => {
-      const { data, error } = await db.auth.updateUser({ data: { [routineKey]: plan } });
-      if (error || data.user?.id !== activeId) throw Error('Could not save your routine. Check your account and connection, then retry.');
-    });
-    if (shouldOfferRoutine(user, loadStorage(STORAGE_KEYS.LAST_TAB, null))) firstRoutinePrompt = openRoutine;
+    const savePreference = async (key,value) => {
+      const { data, error } = await db.auth.updateUser({ data: { [key]: value } });
+      if (error || data.user?.id !== activeId) throw Error('Could not save. Check your account and connection, then retry.');
+    };
+    const firstSetup = shouldOfferRoutine(user, loadStorage(STORAGE_KEYS.LAST_TAB, null));
+    const openGoals = setupGoals(user, value => savePreference(goalsKey,value));
+    const openRoutine = setupRoutine(user, plan => savePreference(routineKey,plan), firstSetup);
+    if (firstSetup) firstRoutinePrompt = openRoutine;
     startTracker();
     document.body.classList.remove('locked');
+    if (sessionStorage.getItem('myfit_offer_goals') === user.id) {
+      sessionStorage.removeItem('myfit_offer_goals');
+      if (!user.user_metadata?.[goalsKey]) openGoals(true);
+    }
     sync();
   }
 
@@ -303,6 +310,7 @@ window.workoutCloud = (() => {
         const user = session?.user;
         if (activeId && activeId !== user?.id) {
           el('routine-dialog').close();
+          el('goals-dialog').close();
           document.body.classList.add('locked');
         }
         setTimeout(() => handleSession(user, revision).catch(loginError), 0);

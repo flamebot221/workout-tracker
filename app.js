@@ -1,5 +1,4 @@
-// PUMPD 12-Week Transformation Engine & Gym Tracker
-// Built specifically for 94.5 kg -> 85 kg goal with 8:30 PM routine & Exercise Form Demonstrations
+// myfit workout tracker
 
 // ----------------------------------------------------
 // 1. DATA STRUCTURES & EXERCISE REPOSITORY
@@ -17,7 +16,7 @@ const WORKOUT_DAYS = [
   },
   {
     id: 'mon', name: 'Monday', title: 'Upper Body', subtitle: 'Incline Bench, Flyes, Pull-Up Progression, Chest-Supported Rows & Arms', badge: 'Upper Body',
-    time: '8:30 PM • 75–90 min', muscles: [{ id: 'chest', role: 'Primary' }, { id: 'lats', role: 'Primary' }, { id: 'back', role: 'Primary' }, { id: 'shoulders', role: 'Secondary' }, { id: 'triceps', role: 'Secondary' }, { id: 'biceps', role: 'Secondary' }],
+    time: 'Training day', muscles: [{ id: 'chest', role: 'Primary' }, { id: 'lats', role: 'Primary' }, { id: 'back', role: 'Primary' }, { id: 'shoulders', role: 'Secondary' }, { id: 'triceps', role: 'Secondary' }, { id: 'biceps', role: 'Secondary' }],
     warmup: '5–8 min easy bike + dynamic shoulder mobility + 2–3 progressive warm-up sets for Smith Incline Bench.',
     cardio: 'Optional: 10–15 min post-workout stationary bike or brisk incline walk (conversational pace).',
     exercises: [
@@ -32,7 +31,7 @@ const WORKOUT_DAYS = [
   },
   {
     id: 'tue', name: 'Tuesday', title: 'Lower Body (Legs 1)', subtitle: 'Seated Curl, Smith Squat, RDL, Extension & Calves', badge: 'Legs 1',
-    time: '8:30 PM • 75–90 min', muscles: [{ id: 'hamstrings', role: 'Primary' }, { id: 'quadriceps', role: 'Primary' }, { id: 'calves', role: 'Secondary' }],
+    time: 'Training day', muscles: [{ id: 'hamstrings', role: 'Primary' }, { id: 'quadriceps', role: 'Primary' }, { id: 'calves', role: 'Secondary' }],
     warmup: '5–8 min easy bike + leg swings + warm-up sets on Seated Leg Curl.',
     cardio: 'Keep cardio minimal today to allow full lower-body recovery and intense lifting.',
     exercises: [
@@ -46,12 +45,12 @@ const WORKOUT_DAYS = [
   {
     id: 'wed', name: 'Wednesday', title: 'Mid-Week Rest & Recovery', subtitle: 'Central nervous system reset & muscle glycogen refill', badge: 'Rest',
     time: 'Recovery', muscles: [], warmup: 'Rest day! Muscle tissue repairs and grows during quality recovery.',
-    cardio: '20–30 min leisurely walk, mobility stretches, and maintain 150g+ protein target.',
+    cardio: 'Optional walk or mobility work.',
     exercises: []
   },
   {
     id: 'thu', name: 'Thursday', title: 'Push', subtitle: 'Paused Bench, Shoulder Press, Pec Deck & Triceps', badge: 'Push Day',
-    time: '8:30 PM • 75–90 min', muscles: [{ id: 'chest', role: 'Primary' }, { id: 'shoulders', role: 'Primary' }, { id: 'triceps', role: 'Secondary' }],
+    time: 'Training day', muscles: [{ id: 'chest', role: 'Primary' }, { id: 'shoulders', role: 'Primary' }, { id: 'triceps', role: 'Secondary' }],
     warmup: '5–8 min easy bike + band pull-aparts + gradual Smith Flat Bench warm-up sets.',
     cardio: 'Optional 10 min cool-down walking.',
     exercises: [
@@ -65,7 +64,7 @@ const WORKOUT_DAYS = [
   },
   {
     id: 'fri', name: 'Friday', title: 'Legs (Legs 2)', subtitle: 'High-Intensity Quads, RDL, Hip Thrust & Leg Press', badge: 'Legs 2',
-    time: '8:30 PM • 75–90 min', muscles: [{ id: 'quadriceps', role: 'Primary' }, { id: 'hamstrings', role: 'Primary' }, { id: 'glutes', role: 'Primary' }, { id: 'calves', role: 'Secondary' }],
+    time: 'Training day', muscles: [{ id: 'quadriceps', role: 'Primary' }, { id: 'hamstrings', role: 'Primary' }, { id: 'glutes', role: 'Primary' }, { id: 'calves', role: 'Secondary' }],
     warmup: '5–8 min easy bike + hip opener dynamic stretches.',
     cardio: 'None scheduled: prioritize maximal intensity on designated failure sets.',
     exercises: [
@@ -78,7 +77,7 @@ const WORKOUT_DAYS = [
   },
   {
     id: 'sat', name: 'Saturday', title: 'Pull', subtitle: 'Close-Grip Lat, Chest-Supported Row, Rear Delts, Shrugs & Curls', badge: 'Pull Day',
-    time: '8:30 PM • 75–90 min', muscles: [{ id: 'lats', role: 'Primary' }, { id: 'back', role: 'Primary' }, { id: 'rear-shoulders', role: 'Secondary' }, { id: 'biceps', role: 'Secondary' }],
+    time: 'Training day', muscles: [{ id: 'lats', role: 'Primary' }, { id: 'back', role: 'Primary' }, { id: 'rear-shoulders', role: 'Secondary' }, { id: 'biceps', role: 'Secondary' }],
     warmup: '5–8 min easy bike + light pulldown and row warm-up sets.',
     cardio: 'Optional: 10–15 min brisk incline treadmill walk.',
     exercises: [
@@ -765,7 +764,7 @@ function switchNavTab(tabName) {
 // ----------------------------------------------------
 // 9A. DIET LOG (Portion-based approximate nutrition)
 // ----------------------------------------------------
-const DIET_TARGETS = { minCalories: 1900, maxCalories: 2200, protein: 150 };
+
 const DIET_MEALS = [
   { id: 'breakfast', label: 'Breakfast' },
   { id: 'lunch', label: 'Lunch' },
@@ -875,14 +874,11 @@ function renderDietView() {
   setText('diet-total-protein', `${totals.protein.toFixed(1)} g`);
   setText('diet-total-carbs', `${totals.carbs.toFixed(1)} g`);
   setText('diet-total-fat', `${totals.fat.toFixed(1)} g`);
-  setText('diet-calorie-status', totals.calories < DIET_TARGETS.minCalories
-    ? `${Math.round(DIET_TARGETS.minCalories - totals.calories)} kcal to 1,800 minimum`
-    : totals.calories <= DIET_TARGETS.maxCalories
-      ? `${Math.round(DIET_TARGETS.maxCalories - totals.calories)} kcal to 2,000 upper target`
-      : `${Math.round(totals.calories - DIET_TARGETS.maxCalories)} kcal above 2,000 target`);
-  setText('diet-protein-status', totals.protein >= DIET_TARGETS.protein
-    ? `${(totals.protein - DIET_TARGETS.protein).toFixed(1)} g above 150 g target`
-    : `${(DIET_TARGETS.protein - totals.protein).toFixed(1)} g to 150 g target`);
+  setText('diet-calorie-status', intakeLabel(totals.calories, goals.calories, 'kcal'));
+  setText('diet-protein-status', intakeLabel(totals.protein, goals.protein, 'g'));
+  const previous = previousMeal(allLogs, selectedDate);
+  document.getElementById('diet-repeat').hidden = !previous;
+  if (previous) setText('diet-repeat-note', previous.meal + ' · ' + previous.date);
 
   const history = document.getElementById('diet-history');
   if (history) {
@@ -974,23 +970,25 @@ function addDietFood() {
   showToast(`${food.name} added and saved.`, 'success');
 }
 
-const DIET_PRESETS = {
-  breakfast: { meal: 'breakfast', foods: [['oats', 50], ['milk', 250], ['banana', 118], ['apple', 180]] },
-  lunch_chickpeas_soya: { meal: 'lunch', foods: [['chickpeas', 150], ['sweetPotato', 200], ['soya', 30], ['vegetables', 200]] },
-  dinner_soya: { meal: 'dinner', foods: [['rice', 150], ['curd', 100], ['egg', 100], ['soya', 60], ['vegetables', 200]] },
-  dinner_chicken: { meal: 'dinner', foods: [['rice', 150], ['curd', 100], ['egg', 100], ['chicken', 180], ['vegetables', 200]] },
-  shake: { meal: 'workout', foods: [['whey', 30], ['milk', 250], ['sattu', 30]] }
-};
+function previousMeal(logs, date) {
+  const before = Object.keys(logs).filter(d => d < date && logs[d]?.entries?.length).sort().pop();
+  if (!before) return null;
+  const entries = logs[before].entries;
+  const meal = entries.at(-1).meal;
+  return {date:before, meal, entries:entries.filter(e => e.meal === meal)};
+}
 
-function addDietPlannedMeal() {
-  const key = document.getElementById('diet-template-select')?.value;
-  const preset = DIET_PRESETS[key];
-  if (!preset) return;
-  preset.foods.forEach(([foodId, amount]) => storeDietEntry(preset.meal, { id: foodId, ...DIET_FOODS[foodId] }, amount));
-  const mealSelect = document.getElementById('diet-meal-select');
-  if (mealSelect) mealSelect.value = preset.meal;
+function repeatPreviousMeal() {
+  const logs = getDietLogs();
+  const date = getSelectedDietDate();
+  const previous = previousMeal(logs, date);
+  if (!previous) return;
+  const day = logs[date] ||= {entries:[]};
+  for (const entry of previous.entries) day.entries.push({...entry, id:'food_' + crypto.randomUUID()});
+  day.updatedAt = new Date().toISOString();
+  saveDietLogs(logs);
   renderDietView();
-  showToast('Planned portions added to this day’s log. Adjust amounts to match what you ate.', 'success');
+  showToast('Meal copied. Adjust portions as needed.', 'success');
 }
 
 function updateDietEntryAmount(entryId, amountValue) {
@@ -1053,23 +1051,7 @@ function renderDashboardView() {
   const trackerDate = document.getElementById('tracker-session-date');
   if (trackerDate) trackerDate.innerText = todayDateFormatted;
 
-  // Grounded Stat Calculations: 94.5 -> 85.0 kg
-  const avg = calculateRollingAvg();
-  const startWeight = 94.5;
-  const targetWeight = 85.0;
-  const totalLost = (startWeight - avg).toFixed(1);
-  const remaining = Math.max(0, (avg - targetWeight)).toFixed(1);
-
-  // Weight Rolling Avg Display
-  const weightVal = document.getElementById('stat-weight-val');
-  if (weightVal) weightVal.innerText = `${avg} kg`;
-
-  // Total Lost & Remaining
-  const totalLostVal = document.getElementById('stat-total-lost-val');
-  if (totalLostVal) totalLostVal.innerText = `${totalLost > 0 ? `-${totalLost}` : totalLost} kg`;
-
-  const remainingVal = document.getElementById('stat-remaining-val');
-  if (remainingVal) remainingVal.innerText = `${remaining} kg to go`;
+  renderPersonalGoals();
 
   // Populate Today's Workout Card
   const todayDay = WORKOUT_DAYS.find(d => d.id === AppState.currentDayId) || WORKOUT_DAYS[1];
@@ -1126,7 +1108,7 @@ function renderDashboardView() {
     }
     if (startBtn) {
       startBtn.innerHTML = `
-        <span>Start 8:30 PM Workout & Track Sets</span>
+        <span>Start Workout & Track Sets</span>
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
       `;
       startBtn.onclick = () => startTodayWorkoutSession();
@@ -1137,7 +1119,7 @@ function renderDashboardView() {
   if (title) title.innerText = `${todayDay.name}: ${todayDay.title}`;
   if (subtitle) subtitle.innerText = todayDay.subtitle;
   const dashTime = document.getElementById('dash-workout-time');
-  if (dashTime) dashTime.innerText = todayDay.time;
+  if (dashTime) dashTime.innerText = dayTime(todayDay);
   if (startBtn && !activeLog) startBtn.innerHTML = `<span>${todayDay.exercises[0]?.trackType === 'run' ? 'Start Run & Track Time' : 'Start Workout & Track Sets'}</span><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>`;
 
   if (listContainer) {
@@ -1237,48 +1219,28 @@ function toggleDashExerciseDone(exerciseId, el) {
 // ----------------------------------------------------
 // 10B. TODAY'S CHECKLIST TODO ENGINE (Persistent)
 // ----------------------------------------------------
-const TODAY_CHECKLIST_ITEMS = [
-  {
-    id: 'chk_workout',
-    title: '8:30 PM Workout Session',
-    detail: 'Complete scheduled lifting session (or active recovery walk on rest days)'
-  },
-  {
-    id: 'chk_warmup',
-    title: '8-Min Stationary Bike Warm-up',
-    detail: 'Moderate pace to elevate body temp & lubricate joints prior to lifting'
-  },
-  {
-    id: 'chk_protein',
-    title: 'Hit 140–170g Protein Target',
-    detail: 'Adequate amino acid pool to preserve lean muscle tissue in deficit'
-  },
-  {
-    id: 'chk_deficit',
-    title: '500–700 kcal Calorie Deficit',
-    detail: 'Strict adherence to maintain steady 0.5–0.8 kg/week fat reduction'
-  },
-  {
-    id: 'chk_cardio',
-    title: '12–15 Min Post-Lift Cardio',
-    detail: 'Stationary bike or incline treadmill at conversational pace'
-  },
-  {
-    id: 'chk_sleep',
-    title: '7–9 Hours Quality Sleep',
-    detail: 'Essential for hormonal recovery, fat loss, and CNS restoration'
-  }
-];
+function checklistItems() {
+  const items = [
+    {id:'chk_workout', title:'Today’s workout', detail:goals.time ? 'Scheduled for ' + goals.time : 'Follow your training or recovery plan.'},
+    {id:'chk_warmup', title:'Workout warm-up', detail:'Warm up for your planned session.'}
+  ];
+  if (goals.protein) items.push({id:'chk_protein',title:'Protein',detail:goals.protein + ' g today'});
+  if (goals.calories) items.push({id:'chk_intake',title:'Calorie intake',detail:goals.calories + ' kcal today'});
+  if (goals.balance) items.push({id:'chk_deficit',title:'Calorie balance',detail:balanceLabel(goals)});
+  if (goals.sleep) items.push({id:'chk_sleep',title:'Sleep',detail:goals.sleep + ' hours'});
+  return items;
+}
 
 function getTodayChecklistState() {
   const store = loadStorage(STORAGE_KEYS.TODAY_CHECKLIST, {});
-  const todayKey = new Date().toISOString().slice(0, 10);
-  return store[todayKey] || [];
+  const todayKey = localDateKey();
+  const ids = new Set(checklistItems().map(item => item.id));
+  return (store[todayKey] || []).filter(id => ids.has(id));
 }
 
 function saveTodayChecklistState(checkedIds) {
   const store = loadStorage(STORAGE_KEYS.TODAY_CHECKLIST, {});
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = localDateKey();
   store[todayKey] = checkedIds;
   saveStorage(STORAGE_KEYS.TODAY_CHECKLIST, store);
 }
@@ -1291,10 +1253,10 @@ function toggleTodayChecklistItem(id) {
   } else {
     checked.push(id);
     triggerHaptic('tap');
-    if (checked.length === TODAY_CHECKLIST_ITEMS.length) {
+    if (checked.length === checklistItems().length) {
       triggerHaptic('success');
       playDing();
-      showToast('All daily transformation pillars completed — flawless consistency.', 'success');
+      showToast('Daily checklist complete.', 'success');
     }
   }
   saveTodayChecklistState(checked);
@@ -1308,8 +1270,8 @@ function renderTodayChecklist() {
 
   const checked = getTodayChecklistState();
   if (counter) {
-    counter.innerText = `${checked.length} / ${TODAY_CHECKLIST_ITEMS.length}`;
-    if (checked.length === TODAY_CHECKLIST_ITEMS.length) {
+    counter.innerText = `${checked.length} / ${checklistItems().length}`;
+    if (checked.length === checklistItems().length) {
       counter.className = 'text-xs font-mono font-bold text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded border border-emerald-500/40';
     } else {
       counter.className = 'text-xs font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20';
@@ -1317,7 +1279,7 @@ function renderTodayChecklist() {
   }
 
   container.innerHTML = '';
-  TODAY_CHECKLIST_ITEMS.forEach(item => {
+  checklistItems().forEach(item => {
     const isDone = checked.includes(item.id);
     const row = document.createElement('div');
     row.className = `p-2.5 rounded bg-[#161B24] border ${isDone ? 'border-emerald-500/30 bg-emerald-950/15' : 'border-white/[0.04]'} flex items-start gap-3 cursor-pointer hover:border-white/15 transition-all select-none`;
@@ -1420,7 +1382,7 @@ function renderWorkoutsView() {
   const exList = document.getElementById('prog-exercises-list');
 
   if (badge) badge.innerText = `${day.name.toUpperCase()} • ${day.badge}`;
-  if (time) time.innerText = day.time.replace('&bull;', '•');
+  if (time) time.innerText = dayTime(day);
   if (title) title.innerText = day.title;
   if (subtitle) subtitle.innerText = day.subtitle;
   if (warmup) warmup.innerText = day.warmup;
@@ -1437,7 +1399,7 @@ function renderWorkoutsView() {
         <div class="p-8 text-center text-gray-400 text-xs dashboard-card">
           <span class="inline-flex items-center justify-center text-emerald-400/60 mb-2">${icon('leaf', 'w-7 h-7')}</span>
           <div class="font-bold text-white text-sm mb-1">Rest & Mobility Protocol</div>
-          Active recovery walk. Sleep 7–9 hours. Keep daily protein at 140–170g.
+          No training scheduled today.
         </div>
       `;
     } else {
@@ -1473,7 +1435,7 @@ function renderWorkoutsView() {
 }
 
 // ----------------------------------------------------
-// 12. RENDER: VIEW 3 — TRACK SESSION (8:30 PM)
+// 12. RENDER: VIEW 3 — TRACK SESSION
 // ----------------------------------------------------
 function autoSaveWorkoutSession(edited = false) {
   const container = document.getElementById('tracker-exercise-cards');
@@ -1590,7 +1552,7 @@ function renderTrackerView() {
 
   if (tag) tag.innerText = `${day.name.toUpperCase()} • ${day.badge}`;
   if (title) title.innerText = `${day.title}`;
-  if (subtitle) subtitle.innerText = `${day.time} • ${day.subtitle}`;
+  if (subtitle) subtitle.innerText = `${dayTime(day)} • ${day.subtitle}`;
   const runSession = day.exercises[0]?.trackType === 'run';
   const restSession = day.exercises.length === 0;
   document.getElementById('session-save').hidden = restSession;
@@ -1820,7 +1782,7 @@ function saveActiveWorkoutSession() {
     dbPutSession(record).then(() => window.workoutCloud?.sync());
   }
 
-  // Auto-check "8:30 PM Workout Session" in Today's Transformation Checklist!
+  // Auto-check "Workout session" in Today's Transformation Checklist!
   let todayChecklist = getTodayChecklistState();
   if (!todayChecklist.includes('chk_workout')) {
     todayChecklist.push('chk_workout');
@@ -1924,37 +1886,15 @@ function closeProgressionWinsModal() {
 // ----------------------------------------------------
 // 13. RENDER: VIEW 4 — PROGRESS & METRICS
 // ----------------------------------------------------
-function calculateRollingAvg() {
-  const list = loadStorage(STORAGE_KEYS.WEIGH_INS, []);
-  if (list.length === 0) return 94.5;
-  const recent = list.slice(0, 7);
-  const sum = recent.reduce((acc, curr) => acc + Number(curr.weight), 0);
-  return (sum / recent.length).toFixed(1);
-}
-
 function renderProgressView() {
   const list = loadStorage(STORAGE_KEYS.WEIGH_INS, []);
-  const avg = calculateRollingAvg();
-  const startWeight = 94.5;
-  const targetWeight = 85.0;
-  const totalLost = (startWeight - avg).toFixed(1);
-  const pct = Math.min(100, Math.max(0, ((totalLost / (startWeight - targetWeight)) * 100).toFixed(0)));
-
-  const badge = document.getElementById('metric-total-loss-badge');
-  const bar = document.getElementById('progress-bar-fill');
-  const pctLabel = document.getElementById('progress-percent-label');
-  const avgDisplay = document.getElementById('metric-rolling-avg-val');
+  renderPersonalGoals();
   const historyList = document.getElementById('metrics-recent-history');
-
-  if (badge) badge.innerText = `${totalLost > 0 ? `-${totalLost}` : totalLost} kg Total`;
-  if (bar) bar.style.width = `${pct}%`;
-  if (pctLabel) pctLabel.innerText = `${pct}% Achieved (${(avg - targetWeight).toFixed(1)} kg to go)`;
-  if (avgDisplay) avgDisplay.innerText = `${avg} kg`;
 
   if (historyList) {
     historyList.innerHTML = '';
     if (list.length === 0) {
-      historyList.innerHTML = '<p class="text-gray-500 text-xs">No weigh-ins logged yet. Log 3–4 mornings weekly to track rolling average.</p>';
+      historyList.innerHTML = '<p class="text-gray-500 text-xs">No weigh-ins logged yet.</p>';
     } else {
       list.slice(0, 7).forEach(item => {
         const row = document.createElement('div');
@@ -2001,7 +1941,7 @@ function renderRecoveryLogs() {
     : waist.slice(0, 3).map(w => `
       <div class="flex items-center justify-between">
         <span class="text-gray-500 font-mono text-[10px]">${w.date}</span>
-        <span class="text-gray-200 font-mono text-[10px]">${w.waist}</span>
+        <span class="text-gray-200 font-mono text-[10px]">${escapeDietText(w.waist)}</span>
       </div>
     `).join('');
 
@@ -2295,17 +2235,9 @@ async function exportSessionJSON() {
 function handleWeightSubmit() {
   const input = document.getElementById('input-weight-entry');
   if (!input || !input.value) return;
+  if (!input.reportValidity()) return;
   const val = Number(input.value);
-  if (val <= 0) return;
-
-  const list = loadStorage(STORAGE_KEYS.WEIGH_INS, []);
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const existing = list.findIndex(w => w.date === todayStr);
-
-  if (existing >= 0) list[existing].weight = val;
-  else list.unshift({ date: todayStr, weight: val });
-
-  saveStorage(STORAGE_KEYS.WEIGH_INS, list);
+  recordWeight(val);
   input.value = '';
   showToast(`Logged weigh-in: ${val} kg`, 'success');
   renderProgressView();
@@ -2316,39 +2248,29 @@ function handleWeightSubmit() {
 // ----------------------------------------------------
 function quickLogItem(type) {
   if (type === 'weight') {
-    const cur = calculateRollingAvg();
-    const entry = prompt('Morning weigh-in (kg):', cur);
-    if (entry !== null && entry.trim() !== '') {
-      const val = parseFloat(entry);
-      if (!isNaN(val) && val > 0) {
-        const list = loadStorage(STORAGE_KEYS.WEIGH_INS, []);
-        const todayStr = new Date().toISOString().slice(0, 10);
-        const existing = list.findIndex(w => w.date === todayStr);
-        if (existing >= 0) list[existing].weight = val;
-        else list.unshift({ date: todayStr, weight: val });
-        saveStorage(STORAGE_KEYS.WEIGH_INS, list);
-        triggerHaptic('success');
-        showToast(`Logged ${val} kg — rolling average updated.`, 'success');
-        renderDashboardView();
-        renderProgressView();
-      }
+    const value = Number(prompt('Current weight (kg)'));
+    if (Number.isFinite(value) && value > 0) {
+      recordWeight(value);
+      renderDashboardView();
+      renderProgressView();
+      showToast('Weight logged.', 'success');
     }
   } else if (type === 'protein') {
-    const entry = prompt('Log Protein intake today (grams):', '155');
+    const entry = prompt('Protein intake today (grams)');
     if (entry !== null && entry.trim() !== '') {
-      const val = parseInt(entry, 10);
+      const val = Number(entry);
       if (!isNaN(val) && val > 0) {
         const store = loadStorage(STORAGE_KEYS.PROTEIN, {});
         const todayStr = new Date().toISOString().slice(0, 10);
         store[todayStr] = val;
         saveStorage(STORAGE_KEYS.PROTEIN, store);
         triggerHaptic('tap');
-        showToast(`Logged ${val} g protein (goal 140–170 g)`, 'success');
+        showToast(`Logged ${val} g protein`, 'success');
         renderRecoveryLogs();
       }
     }
   } else if (type === 'waist') {
-    const entry = prompt('Enter waist measurement (e.g. 96 cm or 38 in):', '96 cm');
+    const entry = prompt('Waist measurement (include cm or inches)');
     if (entry !== null && entry.trim() !== '') {
       const store = loadStorage(STORAGE_KEYS.WAIST, []);
       const todayStr = new Date().toISOString().slice(0, 10);
@@ -2369,7 +2291,7 @@ function quickLogItem(type) {
     showToast(`+250 ml logged — daily total ${next} L`, 'success');
     renderRecoveryLogs();
   } else if (type === 'sleep') {
-    const entry = prompt('Hours of sleep last night (hrs):', '7.5');
+    const entry = prompt('Hours of sleep last night');
     if (entry !== null && entry.trim() !== '') {
       const val = parseFloat(entry);
       if (!isNaN(val) && val > 0) {

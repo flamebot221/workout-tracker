@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>myfit &bull; 12-Week Transformation</title>
+  <title>myfit &bull; Workout tracker</title>
 
   <!-- PWA & Android Meta -->
   <meta name="theme-color" content="#0C0E12">
@@ -487,6 +487,20 @@
     .routine-actions label { flex:1 }
     #routine-days fieldset button { width:auto; color:#ffa8a8; font-size:12px; padding:9px 2px }
     #routine-error:not(:empty) { position:sticky; bottom:0; margin-top:12px; padding:10px; background:#332917; color:#ffce6a; border-radius:8px }
+    #goals-dialog { position:fixed; margin:auto; inset:0; width:min(94vw,480px); max-height:90dvh; background:#141923; color:#f3f4f6; border-radius:16px; border:1px solid #384153; overscroll-behavior:contain; color-scheme:dark }
+    #goals-dialog::backdrop { background:#030610c9; backdrop-filter:blur(5px) }
+    #goals-form { padding:20px }
+    #goals-title { font-size:24px; font-weight:800; margin:6px 0 }
+    #goals-form p { font-size:13px; color:#c4cad5; line-height:1.5 }
+    #goals-form fieldset { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:18px 0; padding:12px 0 0; border-top:1px solid #394050 }
+    #goals-form legend { color:#efb54b; font-weight:bold; font-size:13px; padding-right:10px }
+    #goals-form label { font-size:12px; min-width:0 }
+    #goals-form input, #goals-form select { display:block; margin-top:5px; box-sizing:border-box; width:100%; min-width:0; height:42px; padding:7px; background:#0c0e12; color:#fff; border:1px solid #424959; border-radius:7px; font-size:16px }
+    #goals-form :disabled { opacity:.45 }
+    #goals-feedback { font-size:13px; color:#ffce6a; margin-top:8px }
+    .goal-actions { display:flex; gap:10px; margin-top:14px }
+    .goal-actions button { flex:1; padding:11px; font-weight:bold; font-size:14px }
+    #goal-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)); gap:10px }
   </style>
 </head>
 
@@ -577,7 +591,7 @@
         </span>
         <span class="text-[10px] text-amber-400 font-mono">Toggle</span>
       </button>
-      <p class="text-[11px] text-gray-500 font-medium">Goal: 94.5 &rarr; <span class="text-emerald-400 font-bold">85.0 kg</span><br><span class="text-gray-300 font-bold">Consistency Wins.</span></p>
+      <button data-goals class="text-xs font-semibold text-amber-400">Personal goals</button>
     </div>
   </aside>
 
@@ -636,6 +650,7 @@
             <strong id="account-name" class="text-white"></strong>
             <div id="account-email" class="text-gray-400 text-xs"></div>
             <div id="account-state" class="text-amber-400" role="status">Checking backup…</div>
+            <button data-goals>Personal goals</button>
             <button id="account-routine">My workout routine</button>
             <button id="account-sync">Sync now</button>
             <button id="account-progress">Workout history &amp; backups</button>
@@ -662,70 +677,13 @@
         <div class="hero-banner p-6 sm:p-7 relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
           <div class="relative z-10 max-w-xl">
             <h1 id="hero-greeting" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Good Evening,</h1>
-            <h2 id="hero-plan" class="text-xl sm:text-2xl font-bold text-gray-200 mt-0.5">12-Week Transformation: 94.5 &rarr; 85 kg</h2>
+            <h2 id="hero-plan" class="text-xl sm:text-2xl font-bold text-gray-200 mt-0.5">My weekly routine</h2>
             <p class="text-xs text-amber-300/90 italic mt-2 font-medium">"Discipline compounds. Results follow."</p>
           </div>
 
-          <div class="relative z-10 sm:text-right border-l-2 sm:border-l-0 sm:border-r-2 border-amber-400/40 pl-3 sm:pl-0 sm:pr-3 py-0.5">
-            <span class="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest">TARGET RATE</span>
-            <span class="block text-xs font-black text-amber-400 tracking-wider font-mono">0.5–0.8 KG / WEEK</span>
-          </div>
+          <button data-goals class="relative z-10 btn-gold text-xs px-4 py-2 font-bold">Personal goals</button>
         </div>
-
-        <!-- ROW OF 5 GROUNDED STAT CARDS (Zero Unmeasurable Elements) -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          
-          <!-- Card 1: Current Weight / Rolling Avg -->
-          <div class="dashboard-card p-3.5 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-gray-400 text-xs mb-1">
-              <span>Current Weight</span>
-              <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
-            </div>
-            <div class="stat-value text-xl font-black text-white font-mono" id="stat-weight-val">94.5 kg</div>
-            <div class="text-[10px] text-gray-400 mt-1">Rolling 7-day average</div>
-          </div>
-
-          <!-- Card 2: Goal Target Weight -->
-          <div class="dashboard-card p-3.5 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-gray-400 text-xs mb-1">
-              <span>Goal Target</span>
-              <span class="text-xs text-amber-400 font-bold">12 Weeks</span>
-            </div>
-            <div class="stat-value text-xl font-black text-amber-400 font-mono">85.0 kg</div>
-            <div class="text-[10px] text-gray-400 mt-1">Total fat loss: <strong class="text-white font-mono">9.5 kg</strong></div>
-          </div>
-
-          <!-- Card 3: Total Weight Lost -->
-          <div class="dashboard-card p-3.5 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-gray-400 text-xs mb-1">
-              <span>Total Lost</span>
-              <span class="text-emerald-400"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg></span>
-            </div>
-            <div class="stat-value text-xl font-black text-emerald-400 font-mono" id="stat-total-lost-val">0.0 kg</div>
-            <div class="text-[10px] text-gray-400 mt-1" id="stat-remaining-val">9.5 kg remaining</div>
-          </div>
-
-          <!-- Card 4: Daily Deficit Target -->
-          <div class="dashboard-card p-3.5 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-gray-400 text-xs mb-1">
-              <span>Calorie Deficit</span>
-              <span class="text-gray-500"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></span>
-            </div>
-            <div class="stat-value text-xl font-black text-white font-mono">500–700</div>
-            <div class="text-[10px] text-gray-400 mt-1">kcal/day fat loss engine</div>
-          </div>
-
-          <!-- Card 5: Protein Target -->
-          <div class="dashboard-card p-3.5 flex flex-col justify-between col-span-2 sm:col-span-1">
-            <div class="flex items-center justify-between text-gray-400 text-xs mb-1">
-              <span>Daily Protein</span>
-              <span class="text-gray-500"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3.5a5 5 0 0 0-5 5c0 .8.2 1.6.6 2.3L5 17.2A2.6 2.6 0 0 0 8.8 21l6.4-6.1c.7.4 1.5.6 2.3.6a5 5 0 0 0 0-10z"/></svg></span>
-            </div>
-            <div class="stat-value text-xl font-black text-white font-mono">140–170 g</div>
-            <div class="text-[10px] text-gray-400 mt-1">Muscle retention priority</div>
-          </div>
-
-        </div>
+        <div id="goal-stats" hidden></div>
 
         <!-- ACTIVE WORKOUT RECOVERY BANNER (Shown automatically if user left mid-workout) -->
         <div id="active-session-banner-container" class="hidden"></div>
@@ -752,7 +710,7 @@
                   <h4 id="dash-workout-title" class="text-base font-extrabold text-white">Upper Body A</h4>
                   <p id="dash-workout-subtitle" class="text-xs text-gray-400 mt-0.5">Flat DB Press • Lat Pulldown • Shoulders • Arms</p>
                 </div>
-                <span id="dash-workout-time" class="text-xs text-gray-400 font-mono mt-1 sm:mt-0">8:30 PM • 75–90 min</span>
+                <span id="dash-workout-time" class="text-xs text-gray-400 font-mono mt-1 sm:mt-0">Training day</span>
               </div>
 
               <!-- Exercise List -->
@@ -763,7 +721,7 @@
               <!-- Bottom Actions -->
               <div class="pt-3 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-3">
                 <button id="dash-start-workout-btn" onclick="startTodayWorkoutSession()" class="w-full sm:w-auto px-5 py-2.5 rounded btn-gold flex items-center justify-center gap-2 text-xs font-extrabold tracking-wide shadow-md">
-                  <span>Start 8:30 PM Workout & Track Sets</span>
+                  <span>Start Workout & Track Sets</span>
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
                 </button>
 
@@ -774,69 +732,15 @@
 
             </div>
 
-            <!-- WEIGHT LOSS TRAJECTORY CHART (Only Real Grounded Data) -->
-            <div class="dashboard-card p-4 sm:p-5">
-              <div class="flex items-center justify-between pb-3 border-b border-white/[0.06] mb-3">
-                <div>
-                  <h3 class="text-xs font-bold text-white uppercase tracking-wider">Weight Progress Trajectory</h3>
-                  <p class="text-[11px] text-gray-400">94.5 kg &rarr; 85.0 kg target pace (0.5–0.8 kg/week)</p>
-                </div>
-
-                <button onclick="quickLogItem('weight')" class="px-2.5 py-1 rounded text-[11px] font-bold btn-gold text-black flex items-center gap-1">
-                  <span>+ Log Weigh-In</span>
-                </button>
+            <section id="weight-trend" class="dashboard-card p-4" hidden>
+              <div class="flex justify-between items-center gap-2">
+                <h3 class="text-xs font-bold text-white uppercase tracking-wider">My weigh-ins</h3>
+                <button onclick="quickLogItem('weight')" class="btn-dark text-xs rounded px-3 py-2">Log weight</button>
               </div>
-
-              <!-- Responsive SVG Line Chart -->
-              <div class="relative w-full h-44 bg-[#0C0E12] rounded p-2 flex items-end">
-                <svg class="w-full h-full" viewBox="0 0 400 120" preserveAspectRatio="none">
-                  <!-- Gridlines -->
-                  <line x1="0" y1="20" x2="400" y2="20" stroke="rgba(255,255,255,0.05)" stroke-dasharray="3,3"/>
-                  <line x1="0" y1="60" x2="400" y2="60" stroke="rgba(255,255,255,0.05)" stroke-dasharray="3,3"/>
-                  <line x1="0" y1="100" x2="400" y2="100" stroke="rgba(255,255,255,0.05)" stroke-dasharray="3,3"/>
-
-                  <!-- Target line: 85 kg at y=100 -->
-                  <line x1="0" y1="100" x2="400" y2="100" stroke="#10B981" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.6"/>
-
-                  <!-- Progress Area Gradient -->
-                  <defs>
-                    <linearGradient id="weightGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stop-color="#10B981" stop-opacity="0.25"/>
-                      <stop offset="100%" stop-color="#10B981" stop-opacity="0.0"/>
-                    </linearGradient>
-                  </defs>
-
-                  <!-- Target Curve Downwards -->
-                  <path d="M 0 25 Q 120 40 220 65 T 400 100 L 400 120 L 0 120 Z" fill="url(#weightGrad)"/>
-                  <path d="M 0 25 Q 120 40 220 65 T 400 100" fill="none" stroke="#10B981" stroke-width="2.5"/>
-
-                  <!-- Start Point Marker -->
-                  <circle cx="5" cy="25" r="4" fill="#E5A93C" stroke="#FFFFFF" stroke-width="1.5"/>
-                  <!-- End Goal Marker -->
-                  <circle cx="395" cy="100" r="4.5" fill="#10B981" stroke="#FFFFFF" stroke-width="1.5"/>
-                </svg>
-
-                <div class="absolute top-3 left-3 text-[10px] font-mono text-gray-400 bg-black/60 px-2 py-0.5 rounded border border-white/10">
-                  Start: 94.5 kg
-                </div>
-
-                <div class="absolute bottom-3 right-3 text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
-                  Goal: 85.0 kg
-                </div>
-              </div>
-
-              <div class="flex items-center justify-between text-[11px] text-gray-500 font-mono mt-2 pt-2 border-t border-white/[0.04]">
-                <span>Week 1 (94.5 kg)</span>
-                <span>Week 4 (~92 kg)</span>
-                <span>Mid-Point</span>
-                <span>Week 10 (~87 kg)</span>
-                <span class="text-emerald-400 font-bold">Week 12 (85 kg)</span>
-              </div>
-            </div>
-
+              <div id="weight-chart" class="text-xs text-gray-400 mt-3"></div>
+            </section>
           </div>
 
-          <!-- ============================================== -->
           <!-- RIGHT 5 COLS: GOALS, CHECKLIST & QUICK LOG -->
           <!-- ============================================== -->
           <div class="lg:col-span-5 space-y-4">
@@ -880,11 +784,11 @@
             <div class="dashboard-card p-4">
               <div class="flex items-center justify-between pb-2 border-b border-white/[0.06] mb-2.5">
                 <div>
-                  <h3 class="text-xs font-bold text-white uppercase tracking-wider">Today's Transformation Checklist</h3>
-                  <p class="text-[10.5px] text-gray-400">Daily pillars required to hit 85 kg</p>
+                  <h3 class="text-xs font-bold text-white uppercase tracking-wider">Today's checklist</h3>
+                  <p class="text-[10.5px] text-gray-400">Your routine and personal targets</p>
                 </div>
                 <span id="today-checklist-counter" class="text-xs font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-                  0 / 6
+                  —
                 </span>
               </div>
 
@@ -923,7 +827,7 @@
         
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 id="program-heading" class="text-xl font-black text-white tracking-tight">12-Week Repeatable Workout Plan</h2>
+            <h2 id="program-heading" class="text-xl font-black text-white tracking-tight">Weekly workout plan</h2>
             <p id="program-description" class="text-xs text-gray-400">Strict non-rotating weekly schedule with progressive overload & RIR 2</p>
           </div>
 
@@ -939,7 +843,7 @@
             <div>
               <div class="flex items-center gap-2 mb-1">
                 <span id="prog-day-badge" class="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">MONDAY</span>
-                <span id="prog-day-time" class="text-xs text-gray-400 font-mono">8:30 PM &bull; 75–90 min</span>
+                <span id="prog-day-time" class="text-xs text-gray-400 font-mono">Training day</span>
               </div>
               <h3 id="prog-day-title" class="text-lg font-black text-white">Upper Body A</h3>
               <p id="prog-day-subtitle" class="text-xs text-gray-400">Chest Strength & Lat Width Focus</p>
@@ -1115,13 +1019,13 @@
           <div class="flex items-start justify-between gap-3 mb-4">
             <div>
               <h3 class="text-xs font-bold text-white uppercase tracking-wider">Daily totals</h3>
-              <p class="text-[11px] text-gray-400 mt-1">Starting target: 1,900–2,200 kcal • at least 150 g protein</p>
+              <p class="text-[11px] text-gray-400 mt-1"><button data-goals class="text-amber-400 font-semibold">Edit personal goals</button></p>
             </div>
             <span id="diet-save-status" class="text-[10px] text-emerald-400 font-mono">Saved on this device</span>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div class="p-3 rounded bg-[#161B24] border border-white/[0.06]"><span class="text-[10px] text-gray-400 uppercase">Calories</span><div id="diet-total-calories" class="text-lg font-black text-white font-mono">0 kcal</div><div id="diet-calorie-status" class="text-[10px] text-gray-400 mt-1">0–2,200 kcal</div></div>
-            <div class="p-3 rounded bg-[#161B24] border border-white/[0.06]"><span class="text-[10px] text-gray-400 uppercase">Protein</span><div id="diet-total-protein" class="text-lg font-black text-cyan-400 font-mono">0 g</div><div id="diet-protein-status" class="text-[10px] text-gray-400 mt-1">150 g target</div></div>
+            <div class="p-3 rounded bg-[#161B24] border border-white/[0.06]"><span class="text-[10px] text-gray-400 uppercase">Calories</span><div id="diet-total-calories" class="text-lg font-black text-white font-mono">0 kcal</div><div id="diet-calorie-status" class="text-[10px] text-gray-400 mt-1">No target set</div></div>
+            <div class="p-3 rounded bg-[#161B24] border border-white/[0.06]"><span class="text-[10px] text-gray-400 uppercase">Protein</span><div id="diet-total-protein" class="text-lg font-black text-cyan-400 font-mono">0 g</div><div id="diet-protein-status" class="text-[10px] text-gray-400 mt-1">No target set</div></div>
             <div class="p-3 rounded bg-[#161B24] border border-white/[0.06]"><span class="text-[10px] text-gray-400 uppercase">Carbs</span><div id="diet-total-carbs" class="text-lg font-black text-amber-400 font-mono">0 g</div><div class="text-[10px] text-gray-500 mt-1">Estimated total</div></div>
             <div class="p-3 rounded bg-[#161B24] border border-white/[0.06]"><span class="text-[10px] text-gray-400 uppercase">Fat</span><div id="diet-total-fat" class="text-lg font-black text-rose-300 font-mono">0 g</div><div class="text-[10px] text-gray-500 mt-1">Estimated total</div></div>
           </div>
@@ -1155,18 +1059,11 @@
             <label class="text-[10px] text-gray-400">Fat<input id="diet-custom-fat" type="number" min="0" step="any" placeholder="g" class="mt-1 w-full bg-[#0C0E12] border border-white/[0.08] text-xs text-white px-2 py-2 rounded" /></label>
             <p class="col-span-full text-[10px] text-gray-500">Enter the nutrition per 100 g (or 100 ml for liquids, using its own label). Your custom food is kept for future logs.</p>
           </div>
-          <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
-            <select id="diet-template-select" class="bg-[#0C0E12] border border-white/[0.08] text-xs text-white px-3 py-2 rounded focus:outline-none focus:border-amber-400">
-              <option value="breakfast">Planned breakfast — oats, milk, fruit</option>
-              <option value="lunch_chickpeas_soya">Planned lunch — chickpeas, sweet potato, soya</option>
-              <option value="dinner_soya">Planned dinner — soya, eggs, rice, curd</option><option value="dinner_chicken">Planned dinner — chicken, eggs, rice, curd</option>
-              <option value="shake">Planned post-workout shake — whey, milk, sattu</option>
-            </select>
-            <button onclick="addDietPlannedMeal()" class="px-3 py-2 rounded btn-dark text-xs font-semibold">Add planned meal portions</button>
-            <span class="text-[10px] text-gray-500">Quick-add counts as eaten; you can edit or remove any item.</span>
+          <div id="diet-repeat" hidden>
+            <button onclick="repeatPreviousMeal()" class="btn-dark text-xs font-bold rounded px-3 py-2">Repeat my last meal</button>
+            <span id="diet-repeat-note" class="text-xs text-gray-400"></span>
           </div>
         </div>
-
         <div id="diet-meal-list" class="space-y-4"></div>
         <div class="dashboard-card p-4 text-[11px] text-gray-400">Your entries are stored in this browser on this device. Export periodically for a backup; clearing browser/site data removes local logs.</div>
       </div>
@@ -1208,65 +1105,21 @@
           </div>
         </section>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <!-- Metric 1: Weight Rolling Avg -->
-          <div class="dashboard-card p-4">
-            <div class="flex items-center justify-between text-gray-400 text-xs mb-1">
-              <span>Rolling 7-Day Average</span>
-              <span class="text-emerald-400 font-bold">Trend</span>
-            </div>
-            <div class="text-2xl font-black text-white font-mono" id="metric-rolling-avg-val">94.5 kg</div>
-            <p class="text-[11px] text-gray-400 mt-1">Starting point: 94.5 kg &bull; Target: 85.0 kg</p>
+        <section class="dashboard-card p-4 space-y-3">
+          <div class="flex justify-between items-center">
+            <h3 class="text-sm font-bold text-white">Weight progress</h3>
+            <button data-goals class="text-xs text-amber-400">Edit personal goals</button>
           </div>
-
-          <!-- Metric 2: Total Weight Lost -->
-          <div class="dashboard-card p-4">
-            <div class="flex items-center justify-between text-gray-400 text-xs mb-1">
-              <span>Total Lost</span>
-              <span class="text-xs text-amber-400 font-bold">Target: 9.5 kg</span>
-            </div>
-            <div class="text-2xl font-black text-emerald-400 font-mono" id="metric-total-loss-badge">0.0 kg</div>
-            <p class="text-[11px] text-gray-400 mt-1">Target pace: 0.5–0.8 kg per week</p>
+          <div id="metric-summary" class="text-sm text-gray-300"></div>
+          <div id="progress-percent-label" class="text-xs text-emerald-400"></div>
+          <div id="weight-bar" hidden class="w-full bg-[#0C0E12] h-2 rounded overflow-hidden">
+            <div id="progress-bar-fill" class="bg-emerald-400 h-full transition-all duration-500"></div>
           </div>
-
-          <!-- Metric 3: Log New Weigh-In -->
-          <div class="dashboard-card p-4 flex flex-col justify-between">
-            <span class="text-xs font-bold text-white mb-2">Log Morning Weigh-In</span>
-            <div class="flex items-center gap-2">
-              <input type="number" step="0.1" id="input-weight-entry" placeholder="e.g. 94.2" class="w-full bg-[#0C0E12] border border-white/[0.08] text-xs text-white px-3 py-2 rounded focus:outline-none focus:border-amber-400" />
-              <button onclick="handleWeightSubmit()" class="px-3 py-2 rounded btn-gold text-xs font-bold flex-shrink-0">Log</button>
-            </div>
+          <div class="flex gap-2">
+            <input type="number" min="0.1" step="0.1" id="input-weight-entry" aria-label="Weight in kg" placeholder="Weight (kg)" class="min-w-0 flex-1 btn-dark text-sm rounded px-3 py-2"/>
+            <button onclick="handleWeightSubmit()" class="btn-gold text-xs rounded px-3 py-2">Log weight</button>
           </div>
-        </div>
-
-        <!-- 12-Week Progress Bar -->
-        <div class="dashboard-card p-4">
-          <div class="flex items-center justify-between text-xs mb-2">
-            <span class="font-bold text-white">12-Week Weight Loss Progress (94.5 &rarr; 85 kg)</span>
-            <span id="progress-percent-label" class="font-mono text-emerald-400 font-bold">0% Achieved</span>
-          </div>
-          <div class="w-full bg-[#0C0E12] h-2.5 rounded overflow-hidden">
-            <div id="progress-bar-fill" class="bg-gradient-to-r from-emerald-500 to-amber-400 h-full w-[0%] transition-all duration-500"></div>
-          </div>
-        </div>
-
-        <!-- 2-Week Stagnation Diagnostic Rule -->
-        <div class="dashboard-card p-5 border-l-4 border-l-[#E5A93C]">
-          <h3 class="text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">Stagnation Diagnostic Advisor (plan-adjustments.md)</h3>
-          <p class="text-xs text-gray-300 leading-relaxed">
-            Weigh yourself 3–4 mornings weekly after using the bathroom. If your weekly average does not drop by at least <strong>0.25 kg</strong> after two full consecutive weeks and gym adherence is solid:
-          </p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 text-xs">
-            <div class="p-2.5 rounded bg-[#161B24] border border-white/[0.05]">
-              <strong class="text-white block mb-0.5">Step 1: Increase Activity</strong>
-              <span class="text-gray-400 text-[11px]">Add 15–20 min extra low-impact walking or daily activity.</span>
-            </div>
-            <div class="p-2.5 rounded bg-[#161B24] border border-white/[0.05]">
-              <strong class="text-white block mb-0.5">Step 2: Moderate Food Intake</strong>
-              <span class="text-gray-400 text-[11px]">Reduce daily intake by 150–200 kcal without dropping protein below 140g.</span>
-            </div>
-          </div>
-        </div>
+        </section>
 
         <!-- Recent Weigh-ins History -->
         <div class="dashboard-card p-4">
@@ -1399,6 +1252,38 @@
   <div id="toast-container" class="fixed top-16 right-4 z-50 space-y-2 pointer-events-none"></div>
 
   <!-- APPLICATION LOGIC ENGINE (Cache-busted) -->
+  <dialog id="goals-dialog" aria-labelledby="goals-title">
+    <form id="goals-form">
+      <div class="text-amber-400 font-bold text-xs uppercase tracking-widest">My profile</div>
+      <h2 id="goals-title">Personal goals</h2>
+      <p>Everything is optional. Leave a field blank to skip that target. Your workout routine stays the same.</p>
+      <fieldset>
+        <legend>Body weight</legend>
+        <label>Current weight (kg)<input name="current" type="number" min="0.1" step="0.1" placeholder="Log today"></label>
+        <label>Goal weight (kg)<input name="target" type="number" min="0.1" step="0.1"></label>
+      </fieldset>
+      <fieldset>
+        <legend>My schedule</legend>
+        <label>Start date<input name="start" type="date" min="1900-01-01" max="9999-12-31"></label>
+        <label>Duration (weeks)<input name="weeks" type="number" min="1" max="5200"></label>
+        <label>Workout time<input name="time" type="time"></label>
+        <label>Sleep (hours)<input name="sleep" type="number" min="0.1" max="24" step="0.1"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Daily nutrition</legend>
+        <label>Calorie intake (kcal)<input name="calories" type="number" min="1"></label>
+        <label>Protein (g)<input name="protein" type="number" min="0.1" step="0.1"></label>
+        <label>Calorie balance<select name="balance"><option value="">No target</option><option value="deficit">Deficit</option><option value="surplus">Surplus</option><option value="maintain">Maintenance</option></select></label>
+        <label>Difference (kcal)<input name="offset" type="number" min="1" disabled></label>
+      </fieldset>
+      <p>Targets save to your account. Weigh-ins stay on this device. Your calorie balance is a separate goal and won’t change your intake target.</p>
+      <div id="goals-feedback" role="status"></div>
+      <div class="goal-actions">
+        <button type="button" class="btn-dark" id="goals-cancel">Skip for now</button>
+        <button type="submit" class="btn-gold">Save goals</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="routine-dialog" aria-labelledby="routine-heading">
     <button id="routine-close" aria-label="Close routine chooser">✕</button>
     <div class="routine-label">MYFIT &nbsp; / &nbsp; TRAINING PLAN</div>
@@ -1438,8 +1323,9 @@
       </div>
     </fieldset>
   </template>
-  <script src="./app.js?v=3.14.0"></script>
-  <script src="./routine.js?v=3.14.0"></script>
-  <script src="./cloud.js?v=3.14.0"></script>
+  <script src="./app.js?v=3.15.0"></script>
+  <script src="./routine.js?v=3.15.0"></script>
+  <script src="./goals.js?v=3.15.0"></script>
+  <script src="./cloud.js?v=3.15.0"></script>
 </body>
 </html>

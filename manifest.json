@@ -1,7 +1,7 @@
 {
-  "name": "myfit - 12-Week Transformation",
+  "name": "myfit - Workout Tracker",
   "short_name": "myfit",
-  "description": "Personal 12-Week Workout & Progression Tracker with Exercise Demonstrations",
+  "description": "Personal Workout & Progression Tracker with Exercise Demonstrations",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0C0E12",
