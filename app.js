@@ -707,9 +707,6 @@ function switchNavTab(tabName) {
   AppState.activeNav = tabName;
   saveStorage(STORAGE_KEYS.LAST_TAB, tabName);
 
-  const sectionTitles = { dashboard: 'Home', workouts: 'Routine', tracker: 'Train', diet: 'Diet Log', progress: 'Progress & Logs', profile: 'Profile' };
-  const headerTitle = document.getElementById('header-section-title');
-  if (headerTitle) headerTitle.innerText = sectionTitles[tabName] || 'Dashboard';
 
   const views = {
     dashboard: document.getElementById('view-dashboard'),
@@ -728,7 +725,7 @@ function switchNavTab(tabName) {
   });
 
   // Desktop sidebar buttons
-  const deskNavs = ['dashboard', 'workouts', 'tracker', 'progress', 'profile'];
+  const deskNavs = ['dashboard', 'workouts', 'tracker', 'progress', 'profile', 'diet'];
   deskNavs.forEach(id => {
     const btn = document.getElementById(`desk-nav-${id}`);
     if (btn) {
@@ -743,7 +740,7 @@ function switchNavTab(tabName) {
   });
 
   // Mobile bottom bar buttons
-  const mobNavs = ['dashboard', 'workouts', 'tracker', 'progress', 'profile'];
+  const mobNavs = ['dashboard', 'workouts', 'tracker', 'progress', 'profile', 'diet'];
   mobNavs.forEach(id => {
     const btn = document.getElementById(`mob-nav-${id}`);
     if (btn) {
@@ -1053,9 +1050,7 @@ function renderDashboardView() {
 
   // Date Badges (Header & Tracker)
   const todayDateFormatted = new Date().toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric'
+    day: 'numeric', month: 'short', year: 'numeric'
   });
   const headerDate = document.getElementById('header-date-display');
   if (headerDate) headerDate.innerText = todayDateFormatted;
@@ -1075,7 +1070,7 @@ function renderDashboardView() {
   const todayStr = new Date().toISOString().slice(0, 10);
   const activeLog = logs.find(l => l.date === todayStr && l.inProgress && l.exercises?.some(e => e.sets?.some(hasLoggedSetValue)));
   const finished = logs.some(l => l.date === todayStr && l.dayId === todayDay.id && !l.inProgress && l.exercises?.some(e => e.sets.some(s => s.completed)));
-  renderHomeLaunch(todayDay, activeLog, finished);
+  renderPlanCard(todayDay, activeLog, finished);
   if (title) title.innerText = `${todayDay.name}: ${todayDay.title}`;
   if (subtitle) subtitle.innerText = todayDay.subtitle;
   const dashTime = document.getElementById('dash-workout-time');
@@ -1228,6 +1223,7 @@ function renderTodayChecklist() {
   if (!container) return;
 
   const checked = getTodayChecklistState();
+  document.getElementById('task-count').textContent = checked.length + '/' + checklistItems().length;
   if (counter) {
     counter.innerText = `${checked.length} / ${checklistItems().length}`;
     if (checked.length === checklistItems().length) {
@@ -2337,6 +2333,7 @@ function applyDeloadUI() {
   const dot = document.getElementById('deload-dot');
   const txt = document.getElementById('deload-text');
   const btn = document.getElementById('btn-deload-toggle');
+  btn?.setAttribute('aria-pressed',String(AppState.isDeload));
 
   if (AppState.isDeload) {
     if (dot) dot.className = 'w-1.5 h-1.5 rounded-sm bg-amber-400';
@@ -2392,18 +2389,18 @@ function forceAppRefresh() {
 }
 
 // ----------------------------------------------------
-// 19B. THEME CONTROLLER (Dark Mode default & Creamy Light Mode)
+// 19B. THEME CONTROLLER (Dark Mode default & Light mode)
 // ----------------------------------------------------
-const THEME_STORAGE_KEY = 'pumpd_theme_mode_v2';
+const THEME_STORAGE_KEY = 'myfit_overview_theme_v1';
 
 function getStoredTheme() {
   try {
     let t = localStorage.getItem(THEME_STORAGE_KEY);
-    if (!t) return 'dark';
+    if (!t) return 'light';
     if (t.startsWith('"') && t.endsWith('"')) t = JSON.parse(t);
     return t === 'light' ? 'light' : 'dark';
   } catch(e) {
-    return 'dark';
+    return 'light';
   }
 }
 
@@ -2412,30 +2409,21 @@ function applyTheme(theme, showNotice = false) {
   const html = document.documentElement;
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   const toggleBtnIcon = document.getElementById('theme-toggle-icon');
-  const toggleBtnText = document.getElementById('theme-toggle-text');
-  const deskThemeIcon = document.getElementById('desk-theme-icon');
-  const deskThemeLabel = document.getElementById('desk-theme-label');
 
   if (isLight) {
     html.classList.remove('dark');
     html.classList.add('light');
-    if (themeMeta) themeMeta.setAttribute('content', '#F8F5EE');
+    if (themeMeta) themeMeta.setAttribute('content', '#e6e6e6');
     if (toggleBtnIcon) toggleBtnIcon.innerHTML = icon('moon', 'w-3.5 h-3.5');
-    if (toggleBtnText) toggleBtnText.innerText = 'Dark';
-    if (deskThemeIcon) deskThemeIcon.innerHTML = icon('moon', 'w-4 h-4');
-    if (deskThemeLabel) deskThemeLabel.innerText = 'Dark Mode';
     localStorage.setItem(THEME_STORAGE_KEY, 'light');
-    if (showNotice) showToast('Creamy Light Mode activated', 'info');
+    if (showNotice) showToast('Light mode activated', 'info');
   } else {
     html.classList.remove('light');
     html.classList.add('dark');
     if (themeMeta) themeMeta.setAttribute('content', '#0C0E12');
     if (toggleBtnIcon) toggleBtnIcon.innerHTML = icon('sun', 'w-3.5 h-3.5');
-    if (toggleBtnText) toggleBtnText.innerText = 'Light';
-    if (deskThemeIcon) deskThemeIcon.innerHTML = icon('sun', 'w-4 h-4');
-    if (deskThemeLabel) deskThemeLabel.innerText = 'Creamy Mode';
     localStorage.setItem(THEME_STORAGE_KEY, 'dark');
-    if (showNotice) showToast('Obsidian Dark Mode activated', 'info');
+    if (showNotice) showToast('Dark mode activated', 'info');
   }
 }
 

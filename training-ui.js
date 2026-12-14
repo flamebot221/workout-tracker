@@ -23,22 +23,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-function renderHomeLaunch(day, active, finished) {
-  const workout = WORKOUT_DAYS.find(d => d.id === active?.dayId) || day;
-  const rest = !workout.exercises.length;
-  const start = document.getElementById('dash-start-workout-btn');
-  document.getElementById('hero-session').textContent = workout.title;
-  document.getElementById('hero-detail').textContent = active
-    ? active.completedSets + ' of ' + active.totalSets + ' sets complete'
-    : rest ? 'No session scheduled today' : workout.exercises.length + ' exercises · ' + dayTime(workout);
-  start.textContent = active ? 'Resume workout →' : rest ? 'Choose a workout →'
-    : finished ? 'Review today’s workout →' : 'Start today’s workout →';
-  start.onclick = active ? () => resumeActiveWorkoutSession(active.dayId)
-    : rest ? () => switchNavTab('workouts') : startTodayWorkoutSession;
-  document.getElementById('dash-workout-status-badge').textContent =
-    finished ? 'Completed' : active?.dayId === day.id ? 'In progress' : rest ? 'Recovery' : 'Scheduled';
-}
-
 function renderWeeklySplit() {
   const grid = document.getElementById('weekly-split-grid');
   const now = new Date();
@@ -47,6 +31,14 @@ function renderWeeklySplit() {
   const logged = new Set(loadStorage(STORAGE_KEYS.LOGS, [])
     .filter(l => !l.inProgress && l.exercises?.some(e => e.sets?.some(s => s.completed)))
     .map(l => l.completedAt ? localDateKey(new Date(l.completedAt)) : l.date));
+  const totals = WORKOUT_DAYS.map(day => sessionPlan(day).sets);
+  const peak = Math.max(...totals,1);
+  document.getElementById('week-sets').textContent = totals.reduce((sum,count) => sum+count,0);
+  document.getElementById('week-moves').textContent = WORKOUT_DAYS.reduce((sum,day) => sum+day.exercises.length,0);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate()+6);
+  const stamp = date => date.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  document.getElementById('week-range').textContent = stamp(monday)+' – '+stamp(sunday);
   let completed = 0;
   grid.replaceChildren();
   routineDays.forEach((id,i) => {
@@ -56,11 +48,15 @@ function renderWeeklySplit() {
     const done = logged.has(localDateKey(date));
     if (done) completed++;
     const button = document.createElement('button');
-    const state = done ? 'Done' : day.exercises.length ? 'Train' : 'Rest';
     button.className = done ? 'logged' : '';
-    button.title = day.title;
+    const sets = totals[WORKOUT_DAYS.indexOf(day)];
+    button.title = day.name + ' · ' + day.title + ' · ' + sets + ' sets · ' + day.exercises.length + ' exercises';
+    button.setAttribute('aria-label',button.title + (done ? ' · Logged' : ''));
+    button.style.setProperty('--load', (100 * sets/peak)+'%');
+    button.style.setProperty('--moves', (100 * day.exercises.length/peak)+'%');
+    button.classList.toggle('no-sets', !sets);
     if (date.getDay() === now.getDay()) button.setAttribute('aria-current','date');
-    button.innerHTML = `<span>${day.name.slice(0,3)}</span><strong>${date.getDate()}</strong><small>${state}</small>`;
+    button.innerHTML = `<span class="day-column"><i></i><b></b></span><small>${day.name.slice(0,3)}${done ? " ✓" : ""}</small>`;
     button.onclick = () => { AppState.programDayId = id; switchNavTab('workouts'); };
     grid.append(button);
   });
@@ -71,8 +67,9 @@ function renderWeeklySplit() {
     streak++;
     cursor.setDate(cursor.getDate()-1);
   }
-  document.getElementById('weekly-split-summary').textContent =
-    completed + (completed === 1 ? ' day trained' : ' days trained') + (streak ? ' · ' + streak + '-day streak' : '');
+  document.getElementById('streak-count').textContent = streak;
+  document.getElementById('streak-unit').textContent = streak === 1 ? 'day' : 'days';
+  document.getElementById('weekly-split-summary').textContent = completed + ' logged';
 }
 
 function previousSets(logs,id,today) {

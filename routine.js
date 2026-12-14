@@ -55,7 +55,6 @@ function applyRoutine(plan) {
   if (plan !== 'default') {
     document.getElementById('program-heading').textContent = 'My weekly routine';
     document.getElementById('program-description').textContent = 'Change your plan from the account menu.';
-    document.getElementById('hero-plan').textContent = 'My weekly routine';
   }
 }
 
