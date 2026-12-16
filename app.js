@@ -1949,6 +1949,12 @@ async function renderSessionHistory() {
       </button>
       <div id="session-detail-${s.id}" class="hidden px-3 pb-3 pt-2 space-y-2 border-t border-white/[0.04]"></div>
     `;
+    if (s.strava) {
+      const [info, stats] = row.querySelector('button').children;
+      info.lastElementChild.textContent = s.strava.local.slice(0,16).replace('T',' ');
+      stats.firstElementChild.textContent = cardioSummary(s.strava);
+      stats.lastElementChild.textContent = 'Distance · moving time';
+    }
     row.dataset.search = [s.date, s.title, s.dayName, ...s.exercises.map(e => e.name)].join(' ').toLowerCase();
     container.appendChild(row);
   });
@@ -1977,6 +1983,7 @@ function toggleSessionDetail(id) {
 }
 
 function sessionDetailHtml(session) {
+  if (session?.strava) return cardioDetails(session.strava);
   if (!session || !session.exercises.length) return '<p class="text-gray-500 text-[11px]">No sets recorded.</p>';
   return session.exercises.map(e => `
     <div>
@@ -2144,6 +2151,7 @@ async function exportSessionCSV() {
 
   const rows = [['Date', 'Workout', 'Exercise', 'Set', 'Weight (kg)', 'Reps', 'Duration (s)', 'Distance (km)', 'Completed']];
   sessions.forEach(s => {
+    if (s.strava) rows.push([s.date, 'Strava', s.title, '', '', '', s.strava.moving, s.strava.meters/1000, 'Yes']);
     (s.exercises || []).forEach(e => {
       (e.sets || []).forEach(st => {
         rows.push([
@@ -2467,22 +2475,111 @@ function startTracker() {
   restoreRestTimerIfActive();
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').then((reg) => {
-      reg.update().catch(() => {});
-      reg.addEventListener('updatefound', () => {
-        const newWorker = reg.installing;
-        if (newWorker) {
-          newWorker.addEventListener('statechange', () => {
-            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              showToast('New update available — tap Refresh or reload.', 'info');
-            }
-          });
-        }
-      });
-    }).catch(() => {});
+let appWorkerRegistration;
+function showUpdatePrompt() {
+  document.getElementById('update-prompt').hidden = false;
+}
+
+async function setupUpdateNotifications(db) {
+  const button = document.getElementById('update-alerts');
+  const status = document.getElementById('update-alerts-status');
+  if (!appWorkerRegistration || !('PushManager' in window) || !('Notification' in window)) {
+    status.textContent = 'Update notifications are unavailable in this browser. On iPhone or iPad, open myfit from the Home Screen.';
+    return;
   }
+  const registration = await appWorkerRegistration;
+  if (!registration) return;
+  let subscription = await registration.pushManager.getSubscription();
+  let publicKey;
+  async function send(action, details = {}) {
+    const {data, error} = await db.functions.invoke('update-push', {body:{action,...details}});
+    if (error) throw error;
+    return data;
+  }
+  try {
+    ({publicKey} = await send('key'));
+  } catch {
+    status.textContent = 'Update notifications are currently unavailable.';
+    if (!subscription) return;
+  }
+  function label() {
+    button.textContent = subscription ? 'Disable update alerts' : 'Enable update alerts';
+  }
+  label();
+  button.disabled = false;
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      if (subscription) {
+        const previous = subscription;
+        if (!await previous.unsubscribe() && await registration.pushManager.getSubscription()) throw Error();
+        subscription = null;
+        await send('remove', {subscription:{endpoint:previous.endpoint}}).catch(() => {});
+        status.textContent = 'Update alerts are off on this device.';
+      } else {
+        if (!publicKey) throw Error();
+        const base64 = publicKey.replace(/-/g,'+').replace(/_/g,'/');
+        const key = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+        try {
+          subscription = await registration.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:key});
+        } catch (error) {
+          if (Notification.permission === 'denied') {
+            status.textContent = 'Allow notifications in your browser settings to enable alerts.';
+            return;
+          }
+          throw error;
+        }
+        try {
+          await send('subscribe', {subscription:subscription.toJSON()});
+        } catch (error) {
+          await subscription.unsubscribe();
+          subscription = null;
+          throw error;
+        }
+        status.textContent = 'Update alerts are on for this device.';
+      }
+    } catch {
+      status.textContent = 'Could not change update alerts. Try again online.';
+    } finally {
+      label();
+      button.disabled = false;
+    }
+  };
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const url = new URL(location.href);
+  if (url.searchParams.has('app-update')) {
+    url.searchParams.delete('app-update');
+    history.replaceState(history.state, '', url);
+    showUpdatePrompt();
+  }
+  document.getElementById('update-later').onclick = () => {
+    document.getElementById('update-prompt').hidden = true;
+  };
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'MYFIT_UPDATE') showUpdatePrompt();
+  });
+  appWorkerRegistration = navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).then(registration => {
+    const watchWorker = () => {
+      const worker = registration.installing;
+      if (!worker) return;
+      const check = () => {
+        if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdatePrompt();
+      };
+      worker.addEventListener('statechange', check);
+      check();
+    };
+    registration.addEventListener('updatefound', watchWorker);
+    watchWorker();
+    const checkForUpdate = () => registration.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkForUpdate();
+    });
+    checkForUpdate();
+    return registration;
+  }).catch(() => null);
 });
 
 // Auto-save on accidental close, app minimizing, locking phone, or tab switching

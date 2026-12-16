@@ -1,0 +1,26 @@
+name: Notify users of published updates
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  notify:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'github-pages')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send update notification
+        env:
+          PUSH_RELEASE_SECRET: ${{ secrets.PUSH_RELEASE_SECRET }}
+          RELEASE: ${{ github.event.deployment.sha || github.sha }}
+        run: |
+          test -n "$PUSH_RELEASE_SECRET" || { echo "Update push has not been configured."; exit 0; }
+          curl --fail-with-body --silent --show-error --max-time 150 \
+            --header "Authorization: Bearer $PUSH_RELEASE_SECRET" \
+            --header "Content-Type: application/json" \
+            --data "{\"action\":\"publish\",\"release\":\"$RELEASE\"}" \
+            https://xicuzcaxxbrxjbsupvtn.supabase.co/functions/v1/update-push

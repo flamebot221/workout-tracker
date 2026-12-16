@@ -502,11 +502,20 @@
     .goal-actions button { flex:1; padding:11px; font-weight:bold; font-size:14px }
     #goal-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)); gap:10px }
   </style>
-  <link rel="stylesheet" href="./training.css?v=3.17.0">
-  <link rel="stylesheet" href="./overview.css?v=3.17.0">
+  <link rel="stylesheet" href="./training.css?v=3.19.0">
+  <link rel="stylesheet" href="./overview.css?v=3.19.0">
 </head>
 
 <body class="locked min-h-screen flex flex-col lg:flex-row font-sans text-gray-200 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+  <aside hidden id="update-prompt" class="fixed bottom-24 right-4 max-w-[calc(100vw-2rem)] z-[60] rounded-xl border border-amber-500/40 bg-[#161B24] p-4 shadow-xl" aria-label="App update">
+    <p class="text-sm font-bold text-white">myfit update available</p>
+    <p id="update-status" role="status" class="my-2 text-xs text-gray-300">Sign in to back up workouts and load the latest version.</p>
+    <div class="flex gap-2">
+      <button id="update-sync" disabled class="btn-gold rounded px-3 py-2 text-xs">Sync now</button>
+      <button id="update-later" class="btn-dark rounded px-3 py-2 text-xs">Later</button>
+    </div>
+  </aside>
+
   <section id="login-screen" aria-labelledby="login-title">
     <div class="login-card">
       <div class="login-banner"><span>myfit</span></div>
@@ -1015,6 +1024,8 @@
               <div>Sets done<strong id="set-count" class="block text-lg text-white">—</strong></div>
               <div>In cloud<strong id="cloud-count" class="block text-lg text-white">—</strong></div>
             </div>
+            <button id="update-alerts" disabled class="btn-dark rounded px-3 py-2 text-xs">Enable update alerts</button>
+            <p id="update-alerts-status" role="status" class="text-xs text-gray-400"></p>
             <p role="status" id="cloud-message" class="text-xs text-gray-400 leading-relaxed">Your finished workouts are saved on this device.</p>
             <div class="flex flex-wrap gap-2 text-xs font-semibold">
               <button hidden class="btn-gold rounded px-3 py-2" id="cloud-sync">Sync now</button>
@@ -1068,7 +1079,15 @@
               <button onclick="exportSessionJSON()" class="px-2.5 py-1.5 rounded btn-dark text-[11px] font-semibold">Export JSON</button>
             </div>
           </div>
-          <input type="search" id="history-search" placeholder="Find a workout, exercise or date" aria-label="Search session history" class="w-full btn-dark p-2 text-xs mb-3" oninput="filterHistory()">
+          <section class="mb-3 text-xs">
+            <button id="connect-strava" class="rounded px-3 py-2 font-bold" style="background:#fc4c02;color:white">Connect with Strava</button>
+            <p class="my-2 text-gray-400">Pick runs, walks or rides from your last 50 visible activities. Reconnect for each import.</p>
+            <label><input type="checkbox" id="strava-gps"> Include available GPS routes</label>
+            <p class="mt-1 text-gray-400">Saved routes can reveal private locations. They stay in device storage, cloud backups and JSON exports.</p>
+            <p id="strava-status" role="status" class="mt-2 text-amber-400"></p>
+            <div id="strava-list" style="max-height:18rem;overflow:auto"></div>
+          </section>
+          <input type="search" id="history-search"  placeholder="Find a workout, exercise or date" aria-label="Search session history" class="w-full btn-dark p-2 text-xs mb-3" oninput="filterHistory()">
           <div id="session-history-summary" class="text-[11px] text-gray-400 mb-2"></div>
           <div id="session-history-container" class="space-y-2 text-xs"></div>
         </div>
@@ -1265,11 +1284,12 @@
       </div>
     </fieldset>
   </template>
-  <script src="./app.js?v=3.17.0"></script>
-  <script src="./routine.js?v=3.17.0"></script>
-  <script src="./goals.js?v=3.17.0"></script>
-  <script src="./training-ui.js?v=3.17.0"></script>
-  <script src="./overview.js?v=3.17.0"></script>
-  <script src="./cloud.js?v=3.17.0"></script>
+  <script src="./app.js?v=3.19.0"></script>
+  <script src="./routine.js?v=3.19.0"></script>
+  <script src="./goals.js?v=3.19.0"></script>
+  <script src="./training-ui.js?v=3.19.0"></script>
+  <script src="./overview.js?v=3.19.0"></script>
+  <script src="./strava.js?v=3.19.0"></script>
+  <script src="./cloud.js?v=3.19.0"></script>
 </body>
 </html>

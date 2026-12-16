@@ -6,6 +6,12 @@ const supabaseConfig = {
 
 function parseWorkout(payload) {
   const record = JSON.parse(payload);
+  if (record.dayId === 'strava') {
+    const session = stravaSession(record.strava);
+    if (record.id !== session.id) throw Error('Invalid Strava ID');
+    return session;
+  }
+  if ('strava' in record) throw Error('Invalid workout source');
   // Historical names and set values are rendered in HTML by the tracker.
   const safe = value => typeof value === 'string' && !/[<>"'\x00-\x1f]/.test(value);
   const number = n => n == null || n === '' || (typeof n === 'number' && Number.isFinite(n)) ||
@@ -25,6 +31,7 @@ function restoreWorkoutLogs(records) {
   const logs = loadStorage(STORAGE_KEYS.LOGS, []);
   let changed = false;
   for (const record of records) {
+    if (record.strava) continue;
     const index = logs.findIndex(l => l.date === record.date && l.dayId === record.dayId);
     const old = logs[index];
     if (old && (old.inProgress || (old.completedAt || old.timestamp || '') >= record.completedAt)) continue;
@@ -65,7 +72,7 @@ async function syncWorkouts(local, remote, upload) {
       throw Error('Local storage full');
     }
   }
-  const changed = restoreWorkoutLogs(records);
+  const changed = restoreWorkoutLogs(records) || records.some(r => r.strava && !local.some(s => s.id === r.id));
   return { records, changed };
 }
 
@@ -101,7 +108,7 @@ async function accountStoragePrefix(user) {
 
 window.workoutCloud = (() => {
   const el = id => document.getElementById(id);
-  let db, busy = false, queued = false, activeId = null, authRevision = 0;
+  let db, currentSync, busy = false, queued = false, activeId = null, authRevision = 0;
   let firstRoutinePrompt = null;
   function status(label, message) {
     el('cloud-state').textContent = label;
@@ -114,9 +121,13 @@ window.workoutCloud = (() => {
     el('set-count').textContent = records.reduce((n, s) =>
       n + s.exercises.reduce((sum, e) => sum + e.sets.filter(set => set.completed).length, 0), 0);
   }
-  async function sync() {
-    if (!activeId) return;
-    if (busy) { queued = true; return; }
+  function sync() {
+    if (!activeId) return Promise.resolve(false);
+    if (busy) { queued = true; return currentSync; }
+    currentSync = syncAccount();
+    return currentSync;
+  }
+  async function syncAccount() {
     busy = true;
     el('cloud-sync').disabled = el('account-sync').disabled = true;
     try {
@@ -158,6 +169,7 @@ window.workoutCloud = (() => {
       status('Backed up', accountLabel(user) + ' · Finished workouts synced ' + new Date().toLocaleString());
       if (result.changed && AppState.activeNav === 'dashboard') renderDashboardView();
       if (result.changed && AppState.activeNav === 'progress') renderProgressView();
+      return true;
     } catch (error) {
       if (error.code === 'PGRST205') {
         status('Setup needed', 'The workout table is missing. Run supabase.sql in the Supabase SQL Editor, then tap Sync now.');
@@ -239,6 +251,25 @@ window.workoutCloud = (() => {
     if (firstSetup) firstRoutinePrompt = openRoutine;
     startTracker();
     document.body.classList.remove('locked');
+    setupStrava(db, user.id, sync);
+    setupUpdateNotifications(db).catch(() => {});
+    el('update-sync').disabled = false;
+    el('update-status').textContent = 'Back up your workouts and load the latest version.';
+    el('update-sync').onclick = async () => {
+      if (AppState.activeNav === 'tracker') autoSaveWorkoutSession();
+      el('update-sync').disabled = true;
+      el('update-status').textContent = 'Backing up workouts…';
+      try {
+        if (busy) await currentSync;
+        if (await sync()) {
+          location.reload();
+          return;
+        }
+        el('update-status').textContent = 'Sync could not finish. Check your connection and try again.';
+      } finally {
+        el('update-sync').disabled = false;
+      }
+    };
     if (sessionStorage.getItem('myfit_offer_goals') === user.id) {
       sessionStorage.removeItem('myfit_offer_goals');
       if (!user.user_metadata?.[goalsKey]) openGoals(true);

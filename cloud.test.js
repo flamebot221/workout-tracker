@@ -10,7 +10,7 @@ function device() {
     crypto: require('node:crypto').webcrypto, TextEncoder,
     localStorage: { getItem: k => data.get(k), setItem: (k,v) => data.set(k,v) }
   });
-  for (const file of ['app.js','cloud.js']) vm.runInContext(fs.readFileSync(__dirname + '/' + file, 'utf8'), ctx);
+  for (const file of ['app.js','strava.js','cloud.js']) vm.runInContext(fs.readFileSync(__dirname + '/' + file, 'utf8'), ctx);
   return ctx;
 }
 const log = date => ({
@@ -91,4 +91,36 @@ test('new accounts cannot inherit each other’s local namespace', async () => {
   const first = await a.accountStoragePrefix({id:'first'});
   const second = await a.accountStoragePrefix({id:'second'});
   assert.ok(first && second && first !== second);
+});
+
+const activity = {
+  id:'12345', sport:'Run', local:'2026-10-01T08:00:00', end:'2026-10-01T03:00:00.000Z',
+  meters:5000, moving:1500, elapsed:1800, gain:40, route:'_p~iF~ps|U_ulLnnqC_mqNvxq`@'
+};
+test('Strava sessions survive backup and repeat sync alongside same-day lifting', async () => {
+  const a = device(), b = device(), remote = [];
+  const run = a.stravaSession(activity);
+  const ride = a.stravaSession({...activity, id:'12346', sport:'Ride', route:''});
+  const lift = a.buildSessionRecord(log(run.date),{title:'Push'});
+  const upload = async rows => remote.push(...rows);
+  for (const record of [lift,run,ride,run]) await a.dbPutSession(record);
+  await a.syncWorkouts(await a.dbGetAllSessions(), remote, upload);
+  const restored = await b.syncWorkouts([], remote, upload);
+  assert.equal(restored.records.length,3);
+  assert.equal(b.loadStorage('pumpd_workout_logs_v2',[]).length,1);
+  await b.syncWorkouts(await b.migrateLogsToDB(),remote,upload);
+  assert.equal(remote.length,3);
+  assert.match(b.sessionDetailHtml(b.parseWorkout(JSON.stringify(run))),/05:00 \/km/);
+  assert.match(b.sessionDetailHtml(ride),/12.0 km\/h/);
+  assert.match(b.sessionDetailHtml(ride),/No GPS/);
+  assert.match(b.sessionDetailHtml(run),/38.5,-120.2/);
+});
+test('Reject invalid GPS and fields that could inject markup into history', () => {
+  const a = device();
+  for (const patch of [{route:'_'},{sport:'<script>'},{id:'1\''},{moving:-1},{local:'invalid'}]) {
+    assert.throws(() => a.stravaSession({...activity,...patch}));
+  }
+  const run = a.stravaSession(activity);
+  assert.equal(a.parseWorkout(JSON.stringify({...run,title:'<script>'})).title,'Run');
+  assert.throws(() => a.parseWorkout(JSON.stringify({...run,id:'other'})));
 });
