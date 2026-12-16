@@ -251,6 +251,7 @@ window.workoutCloud = (() => {
     if (firstSetup) firstRoutinePrompt = openRoutine;
     startTracker();
     document.body.classList.remove('locked');
+    setupAdmin().catch(clearAdmin);
     setupStrava(db, user.id, sync);
     setupUpdateNotifications(db).catch(() => {});
     el('update-sync').disabled = false;
@@ -285,6 +286,72 @@ window.workoutCloud = (() => {
       sessionStorage.removeItem('myfit_switch');
       status('Sign-out failed', 'Check your connection and retry.');
       showToast('Sign-out failed. Please retry.', 'warning');
+    }
+  }
+
+  let adminRequest = 0;
+  function clearAdminReport() {
+    adminRequest++;
+    el('admin-users').replaceChildren();
+    el('admin-status').textContent = '';
+  }
+
+  function clearAdmin() {
+    clearAdminReport();
+    el('admin-dialog').close();
+    el('account-admin').hidden = el('profile-admin').hidden = true;
+  }
+
+  async function setupAdmin() {
+    const request = ++adminRequest;
+    const {data, error} = await db.rpc('myfit_is_admin');
+    if (request !== adminRequest || error || data !== true) return;
+    const dialog = el('admin-dialog');
+    el('account-admin').hidden = el('profile-admin').hidden = false;
+    dialog.onclose = clearAdminReport;
+    el('account-admin').onclick = () => {
+      el('account').open = false;
+      dialog.showModal();
+      loadAdminReport();
+    };
+    el('admin-refresh').onclick = loadAdminReport;
+  }
+
+  async function loadAdminReport() {
+    clearAdminReport();
+    const request = adminRequest;
+    el('admin-status').textContent = 'Loading accounts…';
+    el('admin-refresh').disabled = true;
+    try {
+      const {data, error} = await db.rpc('myfit_user_report');
+      if (request !== adminRequest) return;
+      if (error?.code === '42501') {
+        clearAdmin();
+        showToast('Admin access required.', 'warning');
+        return;
+      }
+      if (error) throw error;
+      const cutoff = Date.now() - 30 * 86400000;
+      const recent = data.filter(user => Date.parse(user.last_sign_in) >= cutoff).length;
+      el('admin-status').textContent = data.length + ' accounts · ' + recent + ' signed in over the past 30 days';
+      const date = value => value ? new Date(value).toLocaleDateString() : 'Never';
+      for (const user of data) {
+        const item = document.createElement('li');
+        item.className = 'p-3 rounded-xl border border-white/10 text-xs text-gray-300 space-y-1';
+        const email = document.createElement('strong');
+        email.className = 'block text-sm text-white break-all';
+        email.textContent = user.email || 'No email';
+        const account = document.createElement('p');
+        account.textContent = 'Joined ' + date(user.joined_at) + ' · Last sign-in ' + date(user.last_sign_in);
+        const activity = document.createElement('p');
+        activity.textContent = 'Synced workouts ' + user.sessions + ' · Latest workout ' + (user.last_workout || 'None');
+        item.append(email, account, activity);
+        el('admin-users').append(item);
+      }
+    } catch {
+      if (request === adminRequest) el('admin-status').textContent = 'Unable to load accounts. Try Refresh when online.';
+    } finally {
+      if (request === adminRequest) el('admin-refresh').disabled = false;
     }
   }
 
@@ -344,6 +411,7 @@ window.workoutCloud = (() => {
         const revision = ++authRevision;
         const user = session?.user;
         if (activeId && activeId !== user?.id) {
+          clearAdmin();
           el('routine-dialog').close();
           el('goals-dialog').close();
           document.body.classList.add('locked');

@@ -502,8 +502,8 @@
     .goal-actions button { flex:1; padding:11px; font-weight:bold; font-size:14px }
     #goal-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)); gap:10px }
   </style>
-  <link rel="stylesheet" href="./training.css?v=3.19.0">
-  <link rel="stylesheet" href="./overview.css?v=3.19.0">
+  <link rel="stylesheet" href="./training.css?v=3.20.0">
+  <link rel="stylesheet" href="./overview.css?v=3.20.0">
 </head>
 
 <body class="locked min-h-screen flex flex-col lg:flex-row font-sans text-gray-200 antialiased selection:bg-amber-500/30 selection:text-amber-200">
@@ -614,6 +614,7 @@
           <button onclick="switchNavTab('profile');this.closest('details').open=false">My profile</button>
           <button data-goals>Personal goals</button>
           <button id="account-routine">My workout routine</button>
+          <button hidden id="account-admin">User activity</button>
           <button id="account-sync">Sync now</button>
           <button id="account-progress">Workout history &amp; backups</button>
           <button id="account-export">Download workouts (.json)</button>
@@ -1124,6 +1125,7 @@
         </div>
         <h3>Account &amp; backup</h3>
         <div class="dashboard-card home-tools">
+          <button hidden id="profile-admin" data-action="account-admin">User activity <span>→</span></button>
           <button data-action="account-sync">Sync now <span id="profile-status"></span></button>
           <button data-action="account-export">Download workouts <span>JSON ↓</span></button>
           <button data-action="account-switch">Switch account <span>→</span></button>
@@ -1213,6 +1215,15 @@
   <div id="toast-container" class="fixed top-16 right-4 z-50 space-y-2 pointer-events-none"></div>
 
   <!-- APPLICATION LOGIC ENGINE (Cache-busted) -->
+  <dialog id="admin-dialog" aria-labelledby="admin-heading" class="fixed inset-0 m-auto w-[94vw] max-w-xl max-h-[85dvh] overflow-y-auto rounded-2xl border border-white/10 bg-[#141923] text-gray-100 p-5 backdrop:bg-black/70">
+    <div class="flex items-center gap-3">
+      <h2 id="admin-heading" class="text-lg font-bold flex-1">User activity</h2>
+      <button class="btn-dark rounded px-3 py-2 text-xs" id="admin-refresh">Refresh</button>
+      <form method="dialog"><button class="btn-dark rounded px-3 py-2 text-xs">Close</button></form>
+    </div>
+    <p id="admin-status" role="status" class="text-sm my-4 text-lime-300"></p>
+    <ul id="admin-users" class="space-y-2"></ul>
+  </dialog>
   <dialog id="goals-dialog" aria-labelledby="goals-title">
     <form id="goals-form">
       <div class="text-amber-400 font-bold text-xs uppercase tracking-widest">My profile</div>
@@ -1284,12 +1295,12 @@
       </div>
     </fieldset>
   </template>
-  <script src="./app.js?v=3.19.0"></script>
-  <script src="./routine.js?v=3.19.0"></script>
-  <script src="./goals.js?v=3.19.0"></script>
-  <script src="./training-ui.js?v=3.19.0"></script>
-  <script src="./overview.js?v=3.19.0"></script>
-  <script src="./strava.js?v=3.19.0"></script>
-  <script src="./cloud.js?v=3.19.0"></script>
+  <script src="./app.js?v=3.20.0"></script>
+  <script src="./routine.js?v=3.20.0"></script>
+  <script src="./goals.js?v=3.20.0"></script>
+  <script src="./training-ui.js?v=3.20.0"></script>
+  <script src="./overview.js?v=3.20.0"></script>
+  <script src="./strava.js?v=3.20.0"></script>
+  <script src="./cloud.js?v=3.20.0"></script>
 </body>
 </html>

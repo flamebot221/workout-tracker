@@ -1,18 +1,18 @@
 // Service Worker for myfit PWA
-// Version 3.19.0 - Release notifications
-const CACHE_NAME = 'myfit-workout-v3.19.0';
+// Version 3.20.0 - Release notifications
+const CACHE_NAME = 'myfit-workout-v3.20.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './app.js?v=3.19.0',
-  './routine.js?v=3.19.0',
-  './goals.js?v=3.19.0',
-  './overview.js?v=3.19.0',
-  './overview.css?v=3.19.0',
-  './training-ui.js?v=3.19.0',
-  './training.css?v=3.19.0',
-  './strava.js?v=3.19.0',
-  './cloud.js?v=3.19.0',
+  './app.js?v=3.20.0',
+  './routine.js?v=3.20.0',
+  './goals.js?v=3.20.0',
+  './overview.js?v=3.20.0',
+  './overview.css?v=3.20.0',
+  './training-ui.js?v=3.20.0',
+  './training.css?v=3.20.0',
+  './strava.js?v=3.20.0',
+  './cloud.js?v=3.20.0',
   './manifest.json',
   './icon.svg',
   './hero_mountain_banner.jpg',
